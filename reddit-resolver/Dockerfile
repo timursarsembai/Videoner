@@ -2,7 +2,9 @@ FROM node:22-bookworm-slim
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright MODEL_CACHE_DIR=/models
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev --no-audit --no-fund \
+# CPU inference uses the binaries shipped in npm; optional CUDA downloads may
+# disappear upstream and are neither needed nor used by this service.
+RUN ONNXRUNTIME_NODE_INSTALL_CUDA=skip npm ci --omit=dev --no-audit --no-fund \
   && npx playwright install --with-deps chromium \
   && apt-get update && apt-get install -y --no-install-recommends xvfb ca-certificates \
   && rm -rf /var/lib/apt/lists/*

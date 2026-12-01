@@ -164,11 +164,16 @@ export function parseDownloadOptions<T extends DownloadKeyWord>(
       // 853,3 — округление вниз отсекало настоящий 854x480, и на «480p»
       // приходил 640x360 (поймано 03.10.2026 на этом же расчёте в оценке
       // размера, lib/file-size.ts; проверено yt-dlp на живом ролике).
-      const long = Math.ceil((Number(height) * 16) / 9);
-      const cap = `[width<=${long}][height<=${long}]`;
+      //
+      // 01.12.2026: кап по длинной стороне как 16:9 убран — выбор держит одна
+      // сортировка res (короткая сторона, как и в ярлыке). Ролик шире 16:9
+      // (256x136 … 3840x2026, K-pop 8K) не проходил кап ни на одном качестве:
+      // каждое качалось ступенью ниже, а самое низкое падало с «Requested
+      // format is not available» — муксованного запасного у YouTube нет.
+      // Та же ошибка, что у Reddit 24.11.2026.
       formatArr = [
         '-f',
-        `bv${cap}[ext=mp4]+ba/bv${cap}+ba/bv*${cap}+ba/b${cap}[ext=mp4]/b${cap}/b`,
+        'bv[ext=mp4]+ba/bv+ba/bv*+ba/b[ext=mp4]/b',
         '-S',
         `res:${height},vcodec:avc1,acodec:aac`,
         '--merge-output-format',

@@ -899,7 +899,6 @@ export class YtdlpProcessService implements OnModuleInit {
               proxy = next;
               continue;
             }
-            this.noteAllRefused(platform);
             if (platform === 'youtube' && this.regionProxy && !regionTried) {
               console.warn('[region] youtube: ISP-прокси не пустили, повторяю через Казахстан');
               useProxy = true;
@@ -907,6 +906,7 @@ export class YtdlpProcessService implements OnModuleInit {
               regionTried = true;
               continue;
             }
+            this.noteAllRefused(platform);
           }
 
           // Протухшие куки — пробуем анонимно тем же маршрутом.
@@ -1353,11 +1353,11 @@ export class YtdlpProcessService implements OnModuleInit {
               pendingRetry = 'nextproxy';
               return;
             }
-            this.noteAllRefused(platform);
             if (platform === 'youtube' && this.regionProxy && !regionTried) {
               pendingRetry = 'region';
               return;
             }
+            this.noteAllRefused(platform);
           }
 
           // Протухшая сессия в куках — повторяем анонимно. Именно этого не

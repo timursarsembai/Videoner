@@ -56,3 +56,8 @@ reserve, private/unavailable refusal, download fallback and per-video affinity.
 Compose configuration validation passed with the existing prod env file.
 All runtime probes used temporary configs and disposable copies; temporary
 proxy files and diagnostic containers were removed. Production was not deployed.
+
+Pre-deployment review also moved final-refusal accounting after the reserve
+selection: a successfully recovered request must not increment the counter
+used by the all-proxies-failed alert. Both metadata and download tests assert
+this. All 209 tests and type/Prisma checks passed again after that correction.

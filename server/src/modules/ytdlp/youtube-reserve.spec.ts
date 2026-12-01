@@ -36,6 +36,7 @@ describe('YouTube reserve after ISP refusal', () => {
     expect(service.regionVideos.has(URL)).toBe(true);
     expect(service.regionVideos.has('https://youtu.be/dQw4w9WgXcQ')).toBe(false);
     expect(service.proxyBlockedUntil.size).toBe(0);
+    expect(service.allRefusedAt.size).toBe(0);
     calls.length = 0;
     await service.ytdlp([URL, '--dump-json'], { skipCookies: true });
     expect(calls.map(proxyOf)).toEqual([REGION]);
@@ -77,5 +78,6 @@ describe('YouTube reserve after ISP refusal', () => {
     expect(calls.map(proxyOf)).toEqual([...ISP, REGION]);
     expect(service.regionVideos.has(URL)).toBe(true);
     expect(service.proxyBlockedUntil.size).toBe(0);
+    expect(service.allRefusedAt.size).toBe(0);
   });
 });

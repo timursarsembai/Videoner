@@ -468,3 +468,17 @@ model SurveyAnswer {
 
   @@id([botUserId, survey])
 }
+
+// Расход платных прокси по дням (владелец 01.12.2026, письмо IPRoyal о
+// высокой нагрузке): байты — из хода скачивания yt-dlp, то есть объём
+// файлов, скачанных через этот адрес, включая неудачные попытки. Запросы
+// сведений о ролике считаем штуками: их вес в байтах yt-dlp не сообщает.
+model ProxyTraffic {
+  day       DateTime @db.Date
+  host      String
+  bytes     BigInt   @default(0)
+  downloads Int      @default(0)
+  infos     Int      @default(0)
+
+  @@id([day, host])
+}

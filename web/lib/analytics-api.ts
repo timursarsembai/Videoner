@@ -102,6 +102,15 @@ export interface ErrorDatum {
 // Успешные скачивания площадки за день или календарный месяц (period).
 // bytes — скачано из сети (у YouTube это трафик прокси), cachedBytes — отдано
 // повторно из кеша, не потратив трафика.
+// Расход прокси по дням и адресам (GET analytics/traffic/proxies).
+export interface ProxyTrafficRow {
+  day: string;
+  host: string;
+  bytes: number;
+  downloads: number;
+  infos: number;
+}
+
 export interface TrafficPoint {
   period: string;
   platform: string;

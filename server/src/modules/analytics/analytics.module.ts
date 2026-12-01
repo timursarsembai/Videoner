@@ -11,6 +11,7 @@ import { ChannelMembershipService } from './channel-membership.service';
 import { BotGroupService } from './bot-group.service';
 import { ContentAnalyticsService } from './content-analytics.service';
 import { BotGroupController } from './bot-group.controller';
+import { ProxyTrafficService } from './proxy-traffic.service';
 
 @Module({
   controllers: [AnalyticsController, BotUserController, PublicStatsController, BotGroupController],
@@ -23,6 +24,7 @@ import { BotGroupController } from './bot-group.controller';
     ChannelMembershipService,
     BotGroupService,
     ContentAnalyticsService,
+    ProxyTrafficService,
   ],
   exports: [BotUserService],
 })

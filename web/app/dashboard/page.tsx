@@ -40,6 +40,7 @@ import { AllUsersTable, UserJournalModal } from "@/components/dashboard/users-ta
 import { GroupsTab } from "@/components/dashboard/groups-table";
 import { ContentTab } from "@/components/dashboard/content-tab";
 import { BlockedOutcomesChart, BlockedPlatformsChart, PromoBlocksCard } from "@/components/dashboard/block-outcomes";
+import { ProxyTrafficCard } from "@/components/dashboard/proxy-traffic-card";
 import { SurveyCard } from "@/components/dashboard/survey-card";
 
 // Дашборд. У каждого графика свой выбор периода (по умолчанию последние 30
@@ -195,6 +196,7 @@ function DownloadsTab() {
         <TrafficChart unit="day" />
         <TrafficChart unit="month" />
         <VolumePie />
+        <ProxyTrafficCard />
       </section>
     </>
   );

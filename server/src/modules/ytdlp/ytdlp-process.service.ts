@@ -14,6 +14,7 @@ import { parseDownloadOptions, stringToProgress } from '../../lib/helper';
 import { PROGRESS_STRING } from '../../lib/utils';
 import { getPlatform } from '../../validate/url';
 import { parseProxyPool, pickRandom, proxyAffinityKey, proxyHost } from '../../lib/proxy-pool';
+import { AttemptBytes, proxyTraffic } from '../../lib/proxy-traffic';
 import { isRegionBlock, RegionMemory } from '../../lib/region-proxy';
 import {
   BinPathType,
@@ -833,6 +834,8 @@ export class YtdlpProcessService implements OnModuleInit {
           attemptArgs.map((a) => a.replace(/\/\/[^/@\s]+@/, '//***@')),
         );
 
+        // Учёт расхода (lib/proxy-traffic.ts): Казахстан — свой сервер, не платный.
+        if (useProxy && proxy && proxy !== this.regionProxy) proxyTraffic.addInfo(proxyHost(proxy));
         try {
           const result = await this.runProcess(this.ytdlpPath, attemptArgs);
           // Запоминаем только после УСПЕШНОГО повтора через прокси: если и
@@ -1227,6 +1230,10 @@ export class YtdlpProcessService implements OnModuleInit {
       if (useProxyNow && downloadProxy) {
         attemptArgs.push('--proxy', downloadProxy);
       }
+      // Расход платного прокси этой попыткой (lib/proxy-traffic.ts): адрес
+      // фиксируем сейчас — к выходу процесса повтор может его сменить.
+      const meteredProxy = useProxyNow && downloadProxy && downloadProxy !== this.regionProxy ? downloadProxy : null;
+      const meter = new AttemptBytes();
 
       // cwd=/tmp — см. комментарий в runProcess() выше: контейнер не от root,
       // /app не writable, а yt-dlp может писать служебные файлы относительно cwd.
@@ -1264,6 +1271,7 @@ export class YtdlpProcessService implements OnModuleInit {
         }
         const result = stringToProgress(dataStr);
         if (result) {
+          meter.feed(result.downloaded);
           progressEmitted = true;
           subject.next(result);
         }
@@ -1397,6 +1405,7 @@ export class YtdlpProcessService implements OnModuleInit {
       });
 
       childProcess.on('exit', (code) => {
+        if (meteredProxy) proxyTraffic.addDownload(proxyHost(meteredProxy), meter.total());
         if (code !== 0 && pendingRetry) {
           if (pendingRetry === 'region') {
             useRegion = true;

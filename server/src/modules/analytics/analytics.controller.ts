@@ -5,6 +5,7 @@ import { BotGroupService } from './bot-group.service';
 import { ContentAnalyticsService, parsePlatform } from './content-analytics.service';
 import { BotUserService } from './bot-user.service';
 import { RedditAnalyticsService } from './reddit-analytics.service';
+import { ProxyTrafficService } from './proxy-traffic.service';
 import { GrantUnlimitedDto } from './dto/grant-unlimited.dto';
 import { AdminOnly } from '../auth/admin.decorator';
 import { parseRange, type DateRange } from 'src/lib/analytics-range';
@@ -36,6 +37,7 @@ export class AnalyticsController {
     weekdays: (q) => this.analyticsService.weekdays(this.range(q)),
     'traffic/daily': (q) => this.analyticsService.trafficDaily(this.range(q)),
     'traffic/monthly': (q) => this.analyticsService.trafficMonthly(this.range(q)),
+    'traffic/proxies': () => this.proxyTraffic.summary(),
     'users/activity': () => this.analyticsService.usersActivity(),
     'users/active/daily': (q) =>
       this.analyticsService.activeDaily(this.range(q, ACTIVE_DAILY_MAX_DAYS)),
@@ -88,6 +90,7 @@ export class AnalyticsController {
     private readonly redditAnalytics: RedditAnalyticsService,
     private readonly botGroups: BotGroupService,
     private readonly content: ContentAnalyticsService,
+    private readonly proxyTraffic: ProxyTrafficService,
   ) {}
 
   private range(q: QueryParams, maxDays?: number): DateRange {
@@ -185,6 +188,11 @@ export class AnalyticsController {
   @Get('traffic/daily')
   trafficDaily(@Query() q: QueryParams) {
     return this.queries['traffic/daily'](q);
+  }
+
+  @Get('traffic/proxies')
+  trafficProxies() {
+    return this.queries['traffic/proxies']({});
   }
 
   @Get('traffic/monthly')

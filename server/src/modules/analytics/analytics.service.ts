@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { DownloadSource, DownloadStatus, Downloaders } from '@prisma/client';
+import { DownloadSource, DownloadStatus, Downloaders, Prisma } from '@prisma/client';
+
+// Статусы отказов при разборе ссылки в журнале попыток (attempts).
+const LINK_STATUSES = ['REFUSED_ADULT', 'REFUSED_TOPIC', 'LINK_FAILED'];
 import {
   downloadLanguage,
   effectiveBotLanguage,
@@ -1006,6 +1009,11 @@ export class AnalyticsService {
     };
   }
 
+  // Журнал попыток (вкладка «Журнал», #log): начатые скачивания (Download)
+  // и отказы ещё при разборе ссылки (LinkFailure) — антибот YouTube, 18+,
+  // запрещённые темы. Без вторых журнал молчал о самых заметных отказах
+  // (владелец 01.12.2026). У отказа свой статус: REFUSED_ADULT (18+),
+  // REFUSED_TOPIC (запрещённая тема), LINK_FAILED (остальное).
   async attempts(
     limit: number,
     offset: number,
@@ -1014,42 +1022,56 @@ export class AnalyticsService {
     source?: string,
   ) {
     // Значения фильтров приходят из строки запроса, то есть могут быть любыми.
-    // Сверяем их с enum'ами и молча игнорируем нераспознанное: Prisma на
-    // невалидном значении enum бросает исключение, и опечатка в адресной
-    // строке превращалась бы в 500 вместо пустого фильтра.
-    const where: {
-      downloader?: Downloaders;
-      status?: DownloadStatus;
-      source?: DownloadSource;
-    } = {};
-    if (platform && platform in Downloaders) {
-      where.downloader = platform as Downloaders;
-    }
-    if (status && status in DownloadStatus) {
-      where.status = status as DownloadStatus;
-    }
-    if (source && source in DownloadSource) {
-      where.source = source as DownloadSource;
-    }
+    // Сверяем их со списками и молча игнорируем нераспознанное.
+    const p = platform && platform in Downloaders ? platform : '';
+    const st = status && (status in DownloadStatus || LINK_STATUSES.includes(status)) ? status : '';
+    const src = source && source in DownloadSource ? source : '';
 
-    // count идёт с тем же where, что и findMany. Иначе постраничная навигация
-    // врёт: общее число осталось бы от всей таблицы, и кнопка «Вперёд»
-    // листала бы в пустоту за концом отфильтрованной выборки.
-    const [rows, total] = await this.prisma.$transaction([
-      this.prisma.download.findMany({
-        where,
-        orderBy: { createdAt: 'desc' },
-        take: limit,
-        skip: offset,
-        include: {
-          botUser: { select: { telegramId: true, username: true } },
-        },
-      }),
-      this.prisma.download.count({ where }),
-    ]);
+    const rows = await this.prisma.$queryRaw<
+      {
+        id: string;
+        createdAt: Date;
+        status: string;
+        platform: string;
+        source: string;
+        clientSide: boolean;
+        url: string;
+        title: string | null;
+        errorCategory: string | null;
+        message: string | null;
+        country: string | null;
+        fileSize: bigint | null;
+        telegramId: bigint | null;
+        username: string | null;
+        total: number;
+      }[]
+    >(Prisma.sql`
+      WITH e AS (
+        SELECT d.id, d."createdAt", d.status::text AS status, d.downloader::text AS platform,
+               d.source::text AS source, d."clientSide", d."originalUrl" AS url, d."videoTitle" AS title,
+               d."errorCategory"::text AS "errorCategory", d."errorMessage" AS message, d.country,
+               d."fileSize", d."botUserId"
+        FROM "Download" d
+        UNION ALL
+        SELECT l.id, l."createdAt",
+               CASE l."errorCategory"::text WHEN 'ADULT_CONTENT' THEN 'REFUSED_ADULT'
+                    WHEN 'BLOCKED_CONTENT' THEN 'REFUSED_TOPIC' ELSE 'LINK_FAILED' END,
+               upper(l.platform), l.source::text, false, l.url, NULL,
+               l."errorCategory"::text, l.message, l.country, NULL, l."botUserId"
+        FROM "LinkFailure" l
+      )
+      SELECT e.id, e."createdAt", e.status, e.platform, e.source, e."clientSide", e.url, e.title,
+             e."errorCategory", e.message, e.country, e."fileSize",
+             b."telegramId", b.username, count(*) OVER()::int AS total
+      FROM e LEFT JOIN "BotUser" b ON b.id = e."botUserId"
+      WHERE (${p} = '' OR e.platform = ${p})
+        AND (${st} = '' OR e.status = ${st})
+        AND (${src} = '' OR e.source = ${src})
+      ORDER BY e."createdAt" DESC
+      LIMIT ${limit} OFFSET ${offset}`);
 
     return {
-      total,
+      total: rows[0]?.total ?? (offset > 0 ? await this.attemptsTotal(p, st, src) : 0),
       limit,
       offset,
       rows: rows.map((row) => ({
@@ -1058,23 +1080,37 @@ export class AnalyticsService {
         // фронтенд, сервер живёт в UTC и не должен решать за него.
         createdAt: row.createdAt.toISOString(),
         status: row.status,
-        platform: row.downloader,
+        platform: row.platform,
         source: row.source,
         // Скачал сам браузер (отчёт расширения), сервер файл не качал.
         clientSide: row.clientSide,
-        url: row.originalUrl,
-        title: row.videoTitle,
+        url: row.url,
+        title: row.title,
         errorCategory: row.errorCategory,
+        // Текст ошибки — подсказкой при наведении на причину.
+        errorMessage: row.message,
         country: row.country,
         // BigInt не сериализуется в JSON — отдаём строкой, как telegramId.
         fileSize: row.fileSize === null ? null : row.fileSize.toString(),
-        user: row.botUser
-          ? {
-              telegramId: row.botUser.telegramId.toString(),
-              username: row.botUser.username,
-            }
+        user: row.telegramId !== null
+          ? { telegramId: row.telegramId.toString(), username: row.username }
           : null,
       })),
     };
+  }
+
+  // Страница за концом выборки пуста, и count(*) OVER() не с чем вернуть —
+  // общее число тогда считаем отдельно, чтобы навигация не показала «0».
+  private async attemptsTotal(p: string, st: string, src: string): Promise<number> {
+    const [row] = await this.prisma.$queryRaw<{ n: number }[]>(Prisma.sql`
+      SELECT count(*)::int AS n FROM (
+        SELECT d.status::text AS status, d.downloader::text AS platform, d.source::text AS source FROM "Download" d
+        UNION ALL
+        SELECT CASE l."errorCategory"::text WHEN 'ADULT_CONTENT' THEN 'REFUSED_ADULT'
+                    WHEN 'BLOCKED_CONTENT' THEN 'REFUSED_TOPIC' ELSE 'LINK_FAILED' END,
+               upper(l.platform), l.source::text FROM "LinkFailure" l
+      ) e
+      WHERE (${p} = '' OR e.platform = ${p}) AND (${st} = '' OR e.status = ${st}) AND (${src} = '' OR e.source = ${src})`);
+    return row?.n ?? 0;
   }
 }

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { fetchAttempts, type AttemptRow, type BlockedUser, type TopUser } from "@/lib/analytics-api";
-import { PLATFORM_OPTIONS, SOURCE_LABELS } from "./format";
+import { CATEGORY_LABELS, PLATFORM_OPTIONS, SOURCE_LABELS } from "./format";
 import { countryFlag, countryName } from "./countries";
 
 // Таблицы дашборда: кто заблокировал бота, самые активные пользователи и
@@ -187,6 +187,10 @@ const STATUS_LABELS: Record<string, string> = {
   COMPLETED: "Готово",
   FAILED: "Ошибка",
   EXPIRED: "Удалён по сроку",
+  // Отказы ещё при разборе ссылки (LinkFailure), скачивание не начиналось.
+  REFUSED_ADULT: "Отказ: 18+",
+  REFUSED_TOPIC: "Отказ: запрещённая тема",
+  LINK_FAILED: "Ссылка не открылась",
 };
 
 const STATUS_CLASSES: Record<string, string> = {
@@ -196,6 +200,9 @@ const STATUS_CLASSES: Record<string, string> = {
   COMPLETED: "bg-emerald-500/15 text-emerald-600",
   FAILED: "bg-red-500/15 text-red-600",
   EXPIRED: "bg-foreground/10 text-foreground/50",
+  REFUSED_ADULT: "bg-fuchsia-500/15 text-fuchsia-600",
+  REFUSED_TOPIC: "bg-violet-500/15 text-violet-600",
+  LINK_FAILED: "bg-red-500/15 text-red-600",
 };
 
 // Время в базе хранится в UTC (сервер живёт в UTC), а смотреть на него нужно в
@@ -221,6 +228,9 @@ const STATUS_OPTIONS = [
   "COMPLETED",
   "FAILED",
   "EXPIRED",
+  "LINK_FAILED",
+  "REFUSED_ADULT",
+  "REFUSED_TOPIC",
 ] as const;
 
 export function AttemptsLog() {
@@ -389,8 +399,8 @@ export function AttemptsLog() {
                     {STATUS_LABELS[row.status] ?? row.status}
                   </span>
                   {row.errorCategory && (
-                    <div className="mt-1 text-xs text-foreground/40">
-                      {row.errorCategory}
+                    <div className="mt-1 text-xs text-foreground/40" title={row.errorMessage ?? undefined}>
+                      {CATEGORY_LABELS[row.errorCategory] ?? row.errorCategory}
                     </div>
                   )}
                 </td>

@@ -170,6 +170,8 @@ export interface AttemptRow {
   url: string;
   title: string | null;
   errorCategory: string | null;
+  // Текст ошибки (у отказа при разборе ссылки — его сообщение).
+  errorMessage?: string | null;
   // Страна посетителя сайта или расширения (код ISO), у бота null.
   country: string | null;
   fileSize: string | null;

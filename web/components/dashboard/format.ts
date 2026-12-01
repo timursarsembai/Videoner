@@ -111,3 +111,18 @@ export const PLATFORM_OPTIONS = [
   "REDDIT",
   "GETCOURSE",
 ] as const;
+
+// Причины ошибок (ErrorCategory) по-русски — журнал ошибок и журнал попыток.
+export const CATEGORY_LABELS: Record<string, string> = {
+  LOGIN_REQUIRED: "Нужен вход",
+  YOUTUBE_AUTH_REQUIRED: "Антибот YouTube",
+  SERVER_BLOCKED: "Площадка не пустила сервер",
+  REGION_BLOCKED: "Региональный запрет",
+  ADULT_CONTENT: "Контент 18+ (не качаем)",
+  BLOCKED_CONTENT: "Запрещённая тема (не качаем)",
+  FORMAT_UNAVAILABLE: "Нет такого качества",
+  NO_VIDEO_CONTENT: "Нет видео",
+  UNSUPPORTED_PLATFORM: "Не поддерживается",
+  TIMEOUT: "Таймаут",
+  OTHER: "Прочее",
+};

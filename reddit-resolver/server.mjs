@@ -1,10 +1,18 @@
 import http from 'node:http';
-import { spawn } from 'node:child_process';
+import { startDisplay } from './display.mjs';
 import { RedditResolver } from './resolver.mjs';
 import { resolverEvent, traceResolution } from './diagnostics.mjs';
 
-const display = process.env.DISPLAY || ':99';
-const xvfb = spawn('Xvfb', [display, '-screen', '0', '1280x900x24', '-nolisten', 'tcp'], { stdio: 'ignore' });
+// Never serve requests while the browser's display is unavailable. Docker's
+// restart policy restores the whole process if Xvfb dies after startup.
+const xvfb = await startDisplay({ onLost: () => {
+  console.error(JSON.stringify({ event: 'display-lost', code: 'REDDIT_DISPLAY_UNAVAILABLE' }));
+  process.exit(1);
+} }).catch(() => {
+  console.error(JSON.stringify({ event: 'display-start-failed', code: 'REDDIT_DISPLAY_UNAVAILABLE' }));
+  process.exit(1);
+});
+const display = xvfb.display;
 const resolver = new RedditResolver({ display, onEvent: resolverEvent });
 const reply = (res, status, data) => {
   if (res.destroyed || res.writableEnded) return;
@@ -12,7 +20,7 @@ const reply = (res, status, data) => {
   res.end(JSON.stringify(data));
 };
 const server = http.createServer(async (req, res) => {
-  if (req.method === 'GET' && req.url === '/health') return reply(res, 200, { ok: true });
+  if (req.method === 'GET' && req.url === '/health') return reply(res, xvfb.isReady() ? 200 : 503, { ok: xvfb.isReady() });
   if (req.method !== 'POST' || req.url !== '/resolve') return reply(res, 404, { ok: false });
   let body = '';
   try {
@@ -34,5 +42,5 @@ const server = http.createServer(async (req, res) => {
 server.requestTimeout = 240000;
 server.listen(Number(process.env.PORT || 4418), '0.0.0.0');
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, async () => {
-  server.close(); await resolver.shutdown(); xvfb.kill(); process.exit(0);
+  server.close(); await resolver.shutdown(); xvfb.stop(); process.exit(0);
 });

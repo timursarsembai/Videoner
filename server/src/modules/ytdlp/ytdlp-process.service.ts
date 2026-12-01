@@ -846,7 +846,11 @@ export class YtdlpProcessService implements OnModuleInit {
           } else if (switchedToProxy) {
             this.rememberProxyNeeded(platform);
           }
-          this.blockProxies(platform, refusedProxies);
+          // A video working from another country does not prove that the ISP
+          // pool is unusable for all YouTube videos (the refusal is partial).
+          if (!(platform === 'youtube' && proxy === this.regionProxy)) {
+            this.blockProxies(platform, refusedProxies);
+          }
           return result;
         } catch (attemptError: any) {
           const message = attemptError?.message ?? '';
@@ -896,6 +900,13 @@ export class YtdlpProcessService implements OnModuleInit {
               continue;
             }
             this.noteAllRefused(platform);
+            if (platform === 'youtube' && this.regionProxy && !regionTried) {
+              console.warn('[region] youtube: ISP-прокси не пустили, повторяю через Казахстан');
+              useProxy = true;
+              proxy = this.regionProxy;
+              regionTried = true;
+              continue;
+            }
           }
 
           // Протухшие куки — пробуем анонимно тем же маршрутом.
@@ -1343,6 +1354,10 @@ export class YtdlpProcessService implements OnModuleInit {
               return;
             }
             this.noteAllRefused(platform);
+            if (platform === 'youtube' && this.regionProxy && !regionTried) {
+              pendingRetry = 'region';
+              return;
+            }
           }
 
           // Протухшая сессия в куках — повторяем анонимно. Именно этого не
@@ -1411,7 +1426,7 @@ export class YtdlpProcessService implements OnModuleInit {
             useRegion = true;
             regionTried = true;
             useInfoFile = false;
-            console.warn(`[region] ${platform}: ролик закрыт для страны сервера, качаю через Казахстан`);
+            console.warn(`[region] ${platform}: основной маршрут не пустил, качаю через Казахстан`);
             startAttempt();
             return;
           }
@@ -1476,7 +1491,7 @@ export class YtdlpProcessService implements OnModuleInit {
         }
 
         // Скачалось через запасной прокси — прежние и правда не пускают.
-        if (code === 0) this.blockProxies(platform, refusedProxies);
+        if (code === 0 && !(platform === 'youtube' && useRegion)) this.blockProxies(platform, refusedProxies);
         if (code === 0 && useRegion) this.regionVideos.remember(parseUrl);
 
         // Через прокси тоже не вышло — значит адрес был ни при чём, снимаем

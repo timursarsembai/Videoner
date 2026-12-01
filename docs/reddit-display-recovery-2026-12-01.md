@@ -41,3 +41,28 @@ Deploy only after owner approval, from the main checkout, replacing only
 reddit-resolver. Preserve the previous image for rollback. After deployment,
 verify display readiness and perform one controlled metadata request through
 the existing proxy; a successful browser start alone does not prove a download.
+
+## Production result, December 1
+
+Deployed from main after explicit owner approval, including the CPU-only
+installer fix `ONNXRUNTIME_NODE_INSTALL_CUDA=skip`: the optional ONNX CUDA
+release download returned 404 during the first build. Existing inference uses
+CPU explicitly. The successful image passed all 52 resolver tests again.
+
+Only reddit-resolver was recreated. Server, bot and web container IDs stayed
+unchanged. Resolver limits remained 1 CPU and 1900 MiB; health passed with zero
+restarts. The existing deploy script stalled in its cache-size query, before
+any changes. Deployment continued with the same secrets helper and Compose
+build/up commands under the shared build lock, using the bounded builder.
+
+The controlled r/ipad metadata request now reached browser-ready, navigation
+and ten challenge rounds. It ended after 204 seconds with
+`REDDIT_CHALLENGE_TIMEOUT`, with zero OOM kills and zero memory-limit events.
+Thus browser startup is repaired, but this request did not recover successful
+Reddit downloading. Proxy access worked far enough to load the page and images;
+this does not establish that the proxy's reputation or all routes are healthy.
+
+Rollback image: `videoner-reddit-resolver:rollback-display-20261201`.
+Private deployment logs and a resolver-only rollback script are under
+`/home/aksak/backups/videoner/reddit-display-20261201/`. Rolling back would
+restore the previous unmonitored virtual-display behavior.

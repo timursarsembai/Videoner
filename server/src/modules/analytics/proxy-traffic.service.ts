@@ -1,4 +1,4 @@
-import { Injectable, OnModuleDestroy } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -6,8 +6,10 @@ import { proxyTraffic } from '../../lib/proxy-traffic';
 
 // Сбрасывает накопленный расход прокси (lib/proxy-traffic.ts) в базу раз в
 // минуту и отдаёт его панели: по каждому адресу за сутки и за месяц.
+// При перезапуске сервера теряется не больше минуты: выкатка сначала ждёт
+// конца скачиваний, так что за эту минуту через прокси почти ничего не идёт.
 @Injectable()
-export class ProxyTrafficService implements OnModuleDestroy {
+export class ProxyTrafficService {
   constructor(private readonly prisma: PrismaService) {}
 
   @Cron(CronExpression.EVERY_MINUTE)
@@ -30,11 +32,6 @@ export class ProxyTrafficService implements OnModuleDestroy {
       proxyTraffic.restore(deltas);
       console.warn(`[proxy-traffic] не записал расход: ${e?.message ?? e}`);
     }
-  }
-
-  // Выкатка перезапускает сервер — последнюю минуту не теряем.
-  async onModuleDestroy(): Promise<void> {
-    await this.flush();
   }
 
   // Для панели: по адресу — сегодня (UTC), последние 7 дней, текущий

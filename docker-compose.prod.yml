@@ -44,7 +44,8 @@ services:
     container_name: videoner-bgutil
     mem_limit: 768m  # против утечек: зависание 15.11.2026 из-за нехватки RAM; ×1.5 после перехода на 12 ГБ (16.11.2026)
     restart: unless-stopped
-    networks: [internal]
+    # Token generation must reach the same SOCKS exit as a reserve download.
+    networks: [internal, kznet]
 
   # Резерв для Threads. Основной путь — плагин yt-dlp, который берёт данные из
   # SSR по UA поискового робота; он живой, но держится на том, что Meta не
@@ -89,7 +90,7 @@ services:
 
   # SOCKS-туннель в Казахстан для роликов TikTok, закрытых для страны нашего
   # сервера (server/src/lib/region-proxy.ts, kz-tunnel/Dockerfile). Своя сеть:
-  # туннель видит только server. Упал — server работает как раньше, такие
+  # туннель видят server и генератор YouTube-токенов. Упал — server работает, такие
   # ролики просто не откроются.
   kz-tunnel:
     build: ./kz-tunnel

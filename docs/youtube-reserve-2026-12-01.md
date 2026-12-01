@@ -61,3 +61,41 @@ Pre-deployment review also moved final-refusal accounting after the reserve
 selection: a successfully recovered request must not increment the counter
 used by the all-proxies-failed alert. Both metadata and download tests assert
 this. All 209 tests and type/Prisma checks passed again after that correction.
+
+## Production deployment and verification
+
+Deployed December 1 after explicit owner approval, from the main checkout.
+Before container replacement, a final review stopped the first build to fix
+the alert accounting described above. All checks passed again. The rebuild
+used cached dependencies, the shared build lock and bounded builder, with a
+500 MiB host-available-memory stop threshold. Docker cache-size inspection was
+omitted because it had stalled on the preceding resolver deployment.
+
+The deploy waited for the one active download to finish, updated bgutil's
+networks, then replaced server and reloaded nginx-proxy-manager. Server startup
+found no pending migrations. Both containers remained running with zero
+restarts; bot, web, Threads and Reddit container IDs were unchanged.
+
+Production server image:
+`sha256:95252763cdb308ce5a9fdcd11c272fcaa2342d9024cc4164f0cd502b0238668a`.
+Version check returned yt-dlp `2026.11.24.232653`.
+
+Normal authenticated application checks for `VjVqwYTeYdE`:
+
+- POST /info returned qualities 240p through 1080p in 21 seconds.
+- POST /download/video at 360p completed successfully, with `fromCache=false`.
+- File size 33,884,292 bytes; duration 884 seconds.
+- ffprobe found H.264 video and AAC audio.
+- Both the internal file controller and public website download URL returned
+  HTTP 206 with a correct 1,024-byte range.
+
+This production verification succeeded through ISP (no Kazakhstan route
+mentions in this request's logs). It does not show that the ISP restrictions
+are permanently lifted, or prove that updating yt-dlp alone removed them.
+The reserve route remains covered by the isolated real-media test and routing
+unit tests; this deployment provides it for subsequent ISP refusals.
+
+Private logs, before/after container IDs and resolver-independent rollback
+instructions: `/home/aksak/backups/videoner/youtube-reserve-20261201/`.
+Rollback restores both the previous server image and bgutil's original network
+set. No account cookies, paid proxy configuration or resource limits changed.

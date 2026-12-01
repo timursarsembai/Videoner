@@ -5,8 +5,10 @@ import { Button } from "@/components/ui/button";
 import type { ErrorLogPage } from "@/lib/analytics-api";
 import { ChartCard, usePeriodQuery } from "./chart-card";
 import { countryFlag, countryName } from "./countries";
-import { ERROR_COLORS, PLATFORM_OPTIONS, SOURCE_LABELS } from "./format";
+import { CATEGORY_LABELS, ERROR_COLORS, PLATFORM_OPTIONS, SOURCE_LABELS } from "./format";
 import { formatAttemptTime } from "./tables";
+
+export { CATEGORY_LABELS };
 
 // Журнал ошибок (вкладка «Ошибки»): упавшие скачивания и отказы при разборе
 // ссылки — кто, какая ссылка, когда и что именно сказала площадка. Повторы
@@ -17,19 +19,6 @@ import { formatAttemptTime } from "./tables";
 
 const PAGE_SIZE = 50;
 
-export const CATEGORY_LABELS: Record<string, string> = {
-  LOGIN_REQUIRED: "Нужен вход",
-  YOUTUBE_AUTH_REQUIRED: "Антибот YouTube",
-  SERVER_BLOCKED: "Площадка не пустила сервер",
-  REGION_BLOCKED: "Региональный запрет",
-  ADULT_CONTENT: "Контент 18+ (не качаем)",
-  BLOCKED_CONTENT: "Запрещённая тема (не качаем)",
-  FORMAT_UNAVAILABLE: "Нет такого качества",
-  NO_VIDEO_CONTENT: "Нет видео",
-  UNSUPPORTED_PLATFORM: "Не поддерживается",
-  TIMEOUT: "Таймаут",
-  OTHER: "Прочее",
-};
 
 const STAGE_LABELS: Record<string, string> = {
   link: "Разбор ссылки",

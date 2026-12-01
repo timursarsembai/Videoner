@@ -18,4 +18,11 @@ describe('errorText', () => {
   it('cuts long messages', () => {
     expect(errorText('x'.repeat(900))).toHaveLength(500);
   });
+
+  it('ставит ERROR вперёд длинных предупреждений', () => {
+    const warn = 'WARNING: [youtube] The provided YouTube account cookies are no longer valid. ' + 'x'.repeat(600);
+    const text = errorText(`${warn}\nERROR: [youtube] abc: Sign in to confirm you’re not a bot.`);
+    expect(text.startsWith('ERROR: [youtube] abc: Sign in to confirm')).toBe(true);
+    expect(text.length).toBe(500);
+  });
 });

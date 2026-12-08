@@ -5,8 +5,12 @@
 // transcribe (владелец 23.11.2026): нужна ли расшифровка видео — субтитры,
 // где их нет, текст целиком, краткий конспект. Можно выбрать несколько;
 // «ничего из этого» снимает остальные отметки, а любая другая — её.
-export const SURVEYS: Record<string, { options: string[]; exclusive?: string }> = {
-  transcribe: { options: ['subtitles', 'text', 'summary', 'none'], exclusive: 'none' },
+//
+// closed — опрос завершён: больше никому не показываем, итоги остаются в
+// дашборде, а нажатия на кнопки в уже отправленных сообщениях по-прежнему
+// записываются (transcribe закрыт владельцем 08.12.2026).
+export const SURVEYS: Record<string, { options: string[]; exclusive?: string; closed?: boolean }> = {
+  transcribe: { options: ['subtitles', 'text', 'summary', 'none'], exclusive: 'none', closed: true },
 };
 
 // Подсказка (PromoShow.key) -> опрос, который она показывает.
@@ -25,7 +29,7 @@ export function surveyShowKey(
   answered: boolean,
   now = Date.now(),
 ): string | null {
-  if (answered) return null;
+  if (answered || SURVEYS[SURVEY_PROMOS[key]]?.closed) return null;
   const again = surveyRepeatKey(key);
   if (shows.some((s) => s.key === again)) return null;
   const first = shows.find((s) => s.key === key);

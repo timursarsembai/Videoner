@@ -1,3 +1,4 @@
+import { SURVEYS } from 'src/lib/surveys';
 import { BotUserService, PROMO_MIN_DOWNLOADS } from './bot-user.service';
 
 // Подсказки после скачивания: правила выбора (сама запись — условный INSERT,
@@ -72,6 +73,16 @@ describe('BotUserService.nextPromo', () => {
 
 describe('BotUserService.nextPromo: survey', () => {
   const run = (shows: { key: string; ago: number }[], answer?: string[]) => service({ successful: 10, shows, answer });
+  // Правила показа проверяем на открытом опросе; transcribe закрыт 08.12.2026.
+  const closed = SURVEYS.transcribe.closed;
+  beforeEach(() => (SURVEYS.transcribe.closed = false));
+  afterEach(() => (SURVEYS.transcribe.closed = closed));
+
+  it('never comes once the survey is closed', async () => {
+    SURVEYS.transcribe.closed = true;
+    expect(await run([]).svc.nextPromo(1, ['survey'])).toBeNull();
+    expect(await run([{ key: 'survey', ago: 8 * DAY }], []).svc.nextPromo(1, ['survey', 'channel'])).toBe('channel');
+  });
 
   it('never comes to people who voted, even without a recorded show', async () => {
     expect(await run([], ['text']).svc.nextPromo(1, ['survey'])).toBeNull();

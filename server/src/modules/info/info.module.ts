@@ -17,5 +17,7 @@ import { InfoJobsController } from './info-jobs.controller';
   imports: [DownloadModule, AnalyticsModule, YtdlpModule, UserCookiesModule, AdultAuthorsModule],
   providers: [InfoService, PrismaService, InfoJobsService],
   controllers: [InfoController, InfoJobsController],
+  // Расшифровка (transcribe) проверяет ролик теми же фильтрами, что и /info.
+  exports: [InfoService],
 })
 export class InfoModule {}

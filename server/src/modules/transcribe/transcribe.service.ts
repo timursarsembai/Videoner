@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { DownloadSource } from '@prisma/client';
 import { execFile } from 'child_process';
 import { randomUUID } from 'crypto';
 import * as fs from 'fs';
@@ -9,6 +10,7 @@ import { promisify } from 'util';
 import { transcriptText, type WhisperSegment } from '../../lib/transcript';
 import type { Platform } from '../../types';
 import { getPlatform } from '../../validate/url';
+import { InfoService } from '../info/info.service';
 import { YtdlpProcessService } from '../ytdlp/ytdlp-process.service';
 
 const execFileAsync = promisify(execFile);
@@ -39,7 +41,10 @@ export class TranscribeService {
   private queue: Promise<unknown> = Promise.resolve();
   private readonly whisperUrl = (process.env.WHISPER_URL ?? '').replace(/\/+$/, '');
 
-  constructor(private readonly ytdlp: YtdlpProcessService) {}
+  constructor(
+    private readonly ytdlp: YtdlpProcessService,
+    private readonly info: InfoService,
+  ) {}
 
   allowed(telegramId: number): boolean {
     return !!this.whisperUrl && !!process.env.ADMIN_TELEGRAM_ID && String(telegramId) === process.env.ADMIN_TELEGRAM_ID;
@@ -82,6 +87,10 @@ export class TranscribeService {
     const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'transcribe-'));
     try {
       job.status = 'downloading';
+      // Те же запреты, что у скачивания: 18+ и темы, которые Videoner не
+      // берёт (lib/adult-content.ts, lib/blocked-content.ts). getVideoInfo
+      // бросает ошибку на таком ролике и пишет отказ в журнал; звук не качаем.
+      await this.info.getVideoInfo({ url, source: DownloadSource.BOT, telegramId: job.telegramId });
       const progress$ = await this.ytdlp.download(url, platform, {
         filter: 'audioonly',
         quality: '128Kbps',

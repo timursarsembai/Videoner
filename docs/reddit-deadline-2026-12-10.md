@@ -154,3 +154,101 @@ promise that proxy rotation, more CPU or longer waits will restore access.
 Private acceptance checkpoints, full structured traces and deployment logs are
 stored outside Git. Only public post identifiers and aggregate diagnostics are
 recorded here.
+
+
+## Follow-up diagnostic candidate (not deployed)
+
+The ten-case traces show CPU quota throttling, no memory-limit events and no OOM
+kills. Retained heavy-detection durations range from 16.9 to 54.9 seconds. Some
+older steps were evicted by the existing 32-step trace bound, so those durations
+are not a complete distribution. CPU throttled time is a cgroup counter, not an
+additive wall-time breakdown or proof that extra CPUs would restore access.
+
+The browser routing policy already enforces a 240-request ceiling per page.
+Previous traces did not record whether that ceiling was reached, making it
+impossible to distinguish intentional local request aborts from other failures.
+A diagnostic candidate now records bounded per-page numeric counters for routed
+requests, ceiling aborts, policy aborts, HTTP 403/429 by fixed host group and
+request failures initiated by our filter versus other browser failures. Other
+failures can include cancellation or navigation, not just remote/proxy faults.
+No URLs, headers, raw errors or bodies are retained. Up to eight snapshots survive
+the rolling stage window and remain available on a deadline failure.
+
+Page refusal events and retry reasons use the existing error-code allowlist.
+They identify whether refusal came from the main page or CAPTCHA frame without
+logging the page text. Host-group HTTP denials can be unrelated subresources;
+they alone do not prove that the main post was blocked.
+
+Routing decisions, ceiling, deadlines, model weights, proxy settings and adult
+filtering are unchanged. Only the resolver candidate is changed. All 63 resolver
+tests passed in a network-disabled temporary container using the deployed image
+and candidate source mounts. These tests cover routing equivalence, the ceiling,
+separation of local aborts, bounded snapshots, and secret exclusion.
+
+
+An isolated diagnostic attempt on the supplied iPad post at 20:43 UTC failed
+with `REDDIT_NETWORK_BLOCKED` after 135.2 seconds. It routed 26 requests: zero
+ceiling aborts, two normal policy aborts, one Reddit-host HTTP 403, zero
+challenge-host HTTP 403/429, and one other request failure. The main page then
+matched the existing network-security refusal detector after verification was
+submitted. This rules out the local 240-request ceiling in this attempt; it
+does not identify whether reputation, browser signals, or verification quality
+caused the remote decision. A 403 from a Reddit host alone cannot identify the
+originating infrastructure or establish that a proxy transport is defective.
+
+This one-off container used the production image plus diagnostic source mounts,
+1 CPU and 1900 MiB RAM. Swap was disabled for the temporary container, unlike
+production's 3800 MiB total memory-plus-swap allowance. It recorded 667 memory
+limit events and no OOM kills. Its 60.4-second heavy-detection time must therefore
+not be treated as a like-for-like production performance measurement. No running
+production service was replaced, and this eleventh attempt is separate from the
+ten-case acceptance sample above. The result remains unsuccessful.
+
+
+A separate offline YOLOS detector microbenchmark used the same deployed image,
+450×450 synthetic image, 1900 MiB RAM and the production 3800 MiB total
+memory-plus-swap allowance. Each CPU setting used a fresh container and two runs:
+
+| CPU quota | First detection | Second detection |
+| --- | ---: | ---: |
+| 1 CPU | 40.858 s | 27.891 s |
+| 2 CPUs | 35.893 s | 19.912 s |
+
+Two CPUs reduced these timings by about 12% and 29%, respectively, not twofold.
+All outputs were identical empty detections, so this measures execution cost,
+not model quality, challenge accuracy or successful access. No runtime resource
+limits were changed. It is not evidence that more CPUs alone will restore Reddit.
+
+
+A second isolated iPad attempt used 2 CPUs and the production memory/swap
+allowances. It failed after 54.3 seconds, with a network-security refusal on
+both the initial GB session and the US retry. Each session produced one
+Reddit-host HTTP 403 after a verification submission. Request counts were 24
+and 25; neither reached the local ceiling. Only fast 9-tile classification was
+needed (0.78 s and 0.70 s); heavy detection did not run. Memory-limit events and
+OOM kills were zero. This demonstrates that slow heavy detection is not the
+only obstacle, and CPU increases alone do not guarantee access. Submission is
+not evidence of an accepted challenge; the traces do not expose Reddit's reason
+for the security decision. These two isolated attempts are not a controlled
+CPU-success comparison because proxy sessions and challenges differ.
+
+Sticky-address checks made three small external IP-observation requests per
+fresh GB/US session, with connection-close headers and two hostnames. All three
+observations agreed within each session. No addresses were printed or persisted.
+This sample does not show rotating addresses, but cannot prove what exit address
+Reddit saw or exclude later proxy changes.
+
+Current ISP routes were also checked because the old refusal predates recent
+YouTube proxy replacements. One public JSON metadata request for the supplied
+post was attempted directly and through each of three current HTTP ISP proxies.
+All four returned HTTP 403; none returned verifiable post metadata. No media was
+requested, no cookies were used and proxy configurations were not changed.
+
+The diagnostic candidate was reviewed, all 63 resolver tests passed, and the 22
+resolver/diagnostic/network tests passed again after tightening retry-reason
+allowlisting. There is no validated access-restoration fix to deploy. Keep this
+candidate on the feature branch; do not replace production merely to claim a
+fix. The next actionable external check is whether the residential provider can
+offer a route usable for public Reddit access; a purchase or provider change is
+not justified as a guaranteed fix by these results. If access remains denied,
+the present server-side path cannot be represented as reliably working.

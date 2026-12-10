@@ -32,11 +32,12 @@ export async function solveChallenge(page, { deadline, postId, onEvent = () => {
     if (currentId && await page.locator(`shreddit-post[id="t3_${currentId}"]`).count()) { onEvent({ stage: 'post-found' }); return currentId; }
     const text = await page.locator('body').innerText({ timeout: 3000 }).catch(() => '');
     const refusal = pageRefusal(text);
-    if (refusal) throw new Error(refusal);
+    if (refusal) { onEvent({ stage: 'page-refusal', reason: refusal }); throw new Error(refusal); }
     const frame = await visibleChallenge(page);
     if (frame) {
       const message = await frame.locator('body').innerText({ timeout: 2000 }).catch(() => '');
       if (/sending automated queries|can't process your request|Try again later/i.test(message)) {
+        onEvent({ stage: 'page-refusal', reason: 'REDDIT_CAPTCHA_NETWORK_BLOCKED' });
         throw new Error('REDDIT_CAPTCHA_NETWORK_BLOCKED');
       }
     }

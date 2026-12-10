@@ -4,6 +4,7 @@ import { performance } from 'node:perf_hooks';
 import { readFileSync } from 'node:fs';
 import { TOPICS } from './selection.mjs';
 import { BROWSER_ERROR_CATEGORIES } from './browser-error.mjs';
+import { NETWORK_COUNTERS } from './network-trace.mjs';
 
 const context = new AsyncLocalStorage();
 const STAGES = new Set(['cache-hit', 'source-cache-hit', 'coalesced', 'busy', 'resolve-start',
@@ -12,7 +13,7 @@ const STAGES = new Set(['cache-hit', 'source-cache-hit', 'coalesced', 'busy', 'r
   'detect-start', 'detect-done', 'grid-split-start', 'grid-split-done', 'classify-start', 'classify-done',
   'verification-submitted', 'challenge-expired-restart', 'challenge-reload', 'localization',
   'classification', 'challenge-rejected', 'proxy-session-retry', 'audio-submitted', 'audio-unavailable',
-  'browser-error', 'budget-expired', 'challenge-stalled']);
+  'browser-error', 'budget-expired', 'challenge-stalled', 'network-failure', 'page-refusal']);
 const TARGETS = new Set(Object.keys(TOPICS));
 const CODES = new Set(['ADULT_CONTENT', 'AGE_UNVERIFIED', 'INVALID_URL', 'INVALID_CROSSPOST',
   'NO_MEDIA', 'POST_UNAVAILABLE', 'POST_MISMATCH', 'CHALLENGE_TIMEOUT', 'CHALLENGE_EXPIRED',
@@ -37,9 +38,16 @@ function resourceCounters() {
 export class ResolveTrace {
   constructor({ clock = () => performance.now() } = {}) {
     this.clock = clock; this.start = clock(); this.id = randomBytes(6).toString('hex');
-    this.steps = []; this.counts = {}; this.dropped = 0; this.resources = resourceCounters();
+    this.steps = []; this.counts = {}; this.network = new Map(); this.dropped = 0; this.resources = resourceCounters();
   }
   record(event) {
+    if (event?.stage === 'network-state') {
+      if (!integer(event.slot, 8) || event.slot < 1) return;
+      const state = { slot: event.slot };
+      for (const key of NETWORK_COUNTERS) if (integer(event[key], 1000000)) state[key] = event[key];
+      this.network.set(event.slot, state);
+      return;
+    }
     if (!STAGES.has(event?.stage)) return;
     const step = { stage: event.stage };
     for (const [key, max] of [['round', 18], ['count', 16], ['status', 599], ['durationMs', 3600000]]) {
@@ -47,6 +55,7 @@ export class ResolveTrace {
     }
     if (TARGETS.has(event.target)) step.target = event.target;
     if (BROWSER_ERROR_CATEGORIES.has(event.category)) step.category = event.category;
+    if (CODES.has(event.reason)) step.reason = event.reason;
     if (['gb', 'us', 'de'].includes(event.country)) step.country = event.country;
     for (const key of ['matchedPost', 'correctId', 'hasPostType', 'anchorChecked']) if (typeof event[key] === 'boolean') step[key] = event[key];
     if (Array.isArray(event.selected) && event.selected.length <= 16) step.selectedCount = event.selected.length;
@@ -67,7 +76,9 @@ export class ResolveTrace {
       throttledMicros: Math.max(0, end.throttledMicros - this.resources.throttledMicros) } : undefined;
     return { event: 'reddit-resolve', requestId: this.id, ok: !error,
       elapsedMs: Math.max(0, Math.round(this.clock() - this.start)), ...(error ? { code: code(error) } : {}),
-      lastStage: this.steps.at(-1)?.stage || 'none', ...(resources ? { resources } : {}), stages: this.steps, counts: this.counts, dropped: this.dropped };
+      lastStage: this.steps.at(-1)?.stage || 'none', ...(resources ? { resources } : {}),
+      ...(this.network.size ? { network: [...this.network.values()] } : {}),
+      stages: this.steps, counts: this.counts, dropped: this.dropped };
   }
 }
 export function resolverEvent(event) { try { context.getStore()?.record(event); } catch { /* Diagnostics cannot interrupt work. */ } }

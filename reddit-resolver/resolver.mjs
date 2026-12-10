@@ -7,6 +7,7 @@ import { snapshotInPage, parsePost } from './post.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { RESOLVE_BUDGET_MS, CLEANUP_BUDGET_MS, assertDeadline, withDeadline } from './deadline.mjs';
 import { browserErrorCategory } from './browser-error.mjs';
+import { PageNetworkTrace } from './network-trace.mjs';
 
 const POST_REFUSALS = new Set(['REDDIT_ADULT_CONTENT', 'REDDIT_NO_MEDIA',
   'REDDIT_AGE_UNVERIFIED', 'REDDIT_POST_UNAVAILABLE', 'REDDIT_INVALID_CROSSPOST']);
@@ -22,6 +23,7 @@ export class RedditResolver {
     this.inference = inference; this.proxy = proxy; this.country = country; this.display = display; this.onEvent = onEvent;
     this.cache = new Map(); this.refusals = new Map(); this.pending = new Map(); this.queue = Promise.resolve();
     this.queued = 0; this.cooldownUntil = 0;
+    this.networkSlot = 0;
   }
 
   async session(deadline = Date.now() + RESOLVE_BUDGET_MS) {
@@ -59,6 +61,7 @@ export class RedditResolver {
     if (this.pending.has(key)) { this.onEvent({ stage: 'coalesced' }); return this.pending.get(key).then(structuredClone); }
     if (this.draining || this.queued >= 1 || this.cooldownUntil > Date.now()) { this.onEvent({ stage: 'busy' }); throw new Error('REDDIT_BUSY'); }
     this.queued++;
+    this.networkSlot = 0;
     this.onEvent({ stage: 'resolve-start', country: this.country });
     const releaseInference = this.inference.hold();
     const deadline = Date.now() + this.budgetMs;
@@ -111,7 +114,8 @@ export class RedditResolver {
         await this.close();
         const countries = ['gb', 'us', 'de'];
         this.country = countries[(countries.indexOf(this.country) + 1) % countries.length];
-        this.onEvent({ stage: 'proxy-session-retry', country: this.country });
+        this.onEvent({ stage: 'proxy-session-retry', country: this.country,
+          reason: RETRYABLE.has(error?.message) ? error.message : 'REDDIT_UNAVAILABLE' });
       }
     }
   }
@@ -130,17 +134,9 @@ export class RedditResolver {
     this.onEvent({ stage: 'browser-ready' });
     if (this.idleTimer) clearTimeout(this.idleTimer);
     const page = await context.newPage();
-    let requests = 0;
+    const network = new PageNetworkTrace({ page, slot: ++this.networkSlot, onEvent: this.onEvent });
     try {
-      await page.route('**/*', route => {
-        const request = route.request(), host = new URL(request.url()).hostname;
-        const main = request.isNavigationRequest() && request.frame() === page.mainFrame();
-        const type = request.resourceType();
-        const challengeImage = /(^|\.)(google\.com|gstatic\.com|recaptcha\.net)$/.test(host);
-        if (++requests > 240 || (main && host !== 'www.reddit.com') || type === 'media' || type === 'font' ||
-          host === 'v.redd.it' || (type === 'image' && !challengeImage)) return route.abort();
-        return route.continue();
-      });
+      await page.route('**/*', route => network.route(route, page));
       const navigation = await page.goto(parsed.url, { waitUntil: 'domcontentloaded', timeout: Math.max(1, Math.min(30000, deadline - Date.now())) });
       this.onEvent({ stage: 'navigation', status: navigation?.status?.() });
       await page.waitForTimeout(1500);

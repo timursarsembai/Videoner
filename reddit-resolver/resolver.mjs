@@ -5,22 +5,27 @@ import { solveChallenge } from './challenge.mjs';
 import { safeRedditPostUrl } from './selection.mjs';
 import { snapshotInPage, parsePost } from './post.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
+import { RESOLVE_BUDGET_MS, CLEANUP_BUDGET_MS, assertDeadline, withDeadline } from './deadline.mjs';
+import { browserErrorCategory } from './browser-error.mjs';
 
 const POST_REFUSALS = new Set(['REDDIT_ADULT_CONTENT', 'REDDIT_NO_MEDIA',
   'REDDIT_AGE_UNVERIFIED', 'REDDIT_POST_UNAVAILABLE', 'REDDIT_INVALID_CROSSPOST']);
 const RETRYABLE = new Set(['REDDIT_RATE_LIMITED', 'REDDIT_NETWORK_BLOCKED',
   'REDDIT_CAPTCHA_NETWORK_BLOCKED', 'REDDIT_CHALLENGE_EXPIRED', 'REDDIT_IMAGES_TIMEOUT',
-  'REDDIT_CHALLENGE_REJECTED', 'REDDIT_UNSUPPORTED_CHALLENGE', 'REDDIT_CHALLENGE_NOT_LOADED']);
+  'REDDIT_CHALLENGE_REJECTED', 'REDDIT_UNSUPPORTED_CHALLENGE', 'REDDIT_CHALLENGE_NOT_LOADED', 'REDDIT_CHALLENGE_STALLED']);
 
 export class RedditResolver {
   constructor({ proxy = process.env.REDDIT_PROXY_URL, country = process.env.REDDIT_PROXY_COUNTRY || 'gb',
-    display = process.env.DISPLAY || ':99', onEvent = () => {}, inference = new InferenceClient() } = {}) {
+    display = process.env.DISPLAY || ':99', onEvent = () => {}, inference = new InferenceClient(),
+    budgetMs = RESOLVE_BUDGET_MS, onStuck = () => {} } = {}) {
+    this.budgetMs = budgetMs; this.onStuck = onStuck; this.draining = false;
     this.inference = inference; this.proxy = proxy; this.country = country; this.display = display; this.onEvent = onEvent;
     this.cache = new Map(); this.refusals = new Map(); this.pending = new Map(); this.queue = Promise.resolve();
     this.queued = 0; this.cooldownUntil = 0;
   }
 
-  async session() {
+  async session(deadline = Date.now() + RESOLVE_BUDGET_MS) {
+    assertDeadline(deadline);
     if (this.context && this.expires > Date.now() && this.browser?.isConnected()) return this.context;
     await this.close();
     let proxy;
@@ -31,10 +36,13 @@ export class RedditResolver {
       const password = `${base}_country-${this.country}_session-${randomBytes(6).toString('hex')}_lifetime-10m`;
       proxy = { server: `${u.protocol}//${u.hostname}:${u.port}`, username: decodeURIComponent(u.username), password };
     } catch { throw new Error('REDDIT_PROXY_CONFIG_INVALID'); }
-    this.browser = await chromium.launch({ headless: false, channel: 'chromium',
+    this.browser = await chromium.launch({ headless: false, channel: 'chromium', timeout: Math.max(1, Math.min(30000, deadline - Date.now())),
       env: { ...process.env, DISPLAY: this.display }, ignoreDefaultArgs: ['--enable-automation'],
       args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-blink-features=AutomationControlled'], proxy });
+    if (Date.now() >= deadline) await this.close();
+    assertDeadline(deadline);
     this.context = await this.browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'en-US' });
+    assertDeadline(deadline);
     this.expires = Date.now() + 8 * 60000;
     return this.context;
   }
@@ -49,15 +57,23 @@ export class RedditResolver {
     const hit = this.cache.get(key);
     if (hit?.expires > Date.now()) { this.onEvent({ stage: 'cache-hit' }); return structuredClone(hit.value); }
     if (this.pending.has(key)) { this.onEvent({ stage: 'coalesced' }); return this.pending.get(key).then(structuredClone); }
-    if (this.queued >= 1 || this.cooldownUntil > Date.now()) { this.onEvent({ stage: 'busy' }); throw new Error('REDDIT_BUSY'); }
+    if (this.draining || this.queued >= 1 || this.cooldownUntil > Date.now()) { this.onEvent({ stage: 'busy' }); throw new Error('REDDIT_BUSY'); }
     this.queued++;
     this.onEvent({ stage: 'resolve-start', country: this.country });
     const releaseInference = this.inference.hold();
-    const task = this.queue.then(() => {
+    const deadline = Date.now() + this.budgetMs;
+    const previous = this.queue;
+    const task = withDeadline(() => previous.then(() => {
       if (this.cooldownUntil > Date.now()) throw new Error('REDDIT_BUSY');
-      return this.resolveWithRetry(parsed, Date.now() + 200000);
-    });
+      return this.resolveWithRetry(parsed, deadline);
+    }), { ms: this.budgetMs, onStuck: this.onStuck, onDrain: () => { this.draining = false; }, expire: () => {
+      this.draining = true;
+      this.onEvent({ stage: 'budget-expired' });
+      this.inference.fail(new Error('REDDIT_INFERENCE_TIMEOUT'));
+      void this.close();
+    } });
     const pending = task.then(value => {
+      assertDeadline(deadline);
       if (!(this.cache.get(key)?.expires > Date.now())) this.remember(key, value);
       return structuredClone(value);
     }).catch(async error => {
@@ -86,6 +102,9 @@ export class RedditResolver {
     for (let attempt = 0; attempt < 2; attempt++) {
       try { return await this.resolvePost(parsed, new Set(), deadline); }
       catch (error) {
+        if (!String(error?.message || '').startsWith('REDDIT_')) {
+          this.onEvent({ stage: 'browser-error', category: browserErrorCategory(error) });
+        }
         const temporary = RETRYABLE.has(error?.message) ||
           !String(error?.message || '').startsWith('REDDIT_');
         if (attempt || !temporary || deadline - Date.now() < 60000) throw error;
@@ -106,7 +125,8 @@ export class RedditResolver {
     if (cached?.expires > Date.now()) { this.onEvent({ stage: 'source-cache-hit' }); return structuredClone(cached.value); }
     this.cache.delete(key);
     this.onEvent({ stage: 'browser-start' });
-    const context = await this.session();
+    const context = await this.session(deadline);
+    assertDeadline(deadline);
     this.onEvent({ stage: 'browser-ready' });
     if (this.idleTimer) clearTimeout(this.idleTimer);
     const page = await context.newPage();
@@ -129,10 +149,12 @@ export class RedditResolver {
       this.onEvent({ stage: 'post-snapshot', matchedPost: snapshot?.matchedPost === true,
         correctId: snapshot?.attributes?.id === `t3_${actualId}`, hasPostType: typeof snapshot?.attributes?.['post-type'] === 'string' });
       const data = parsePost(snapshot, actualId);
+      assertDeadline(deadline);
       if (data.kind === 'crosspost') {
         const source = safeRedditPostUrl(data.source_url);
         if (!source) throw new Error('REDDIT_AGE_UNVERIFIED');
         const media = await this.resolvePost(source, visited, deadline);
+        assertDeadline(deadline);
         if (media.over_18 !== false || media.age_verified !== true) throw new Error('REDDIT_AGE_UNVERIFIED');
         const result = { ...media, id: actualId, title: data.title || media.title, webpage_url: data.webpage_url,
           source_post_id: media.source_post_id || media.id };
@@ -169,6 +191,11 @@ export class RedditResolver {
     if (this.idleTimer) clearTimeout(this.idleTimer);
     const browser = this.browser;
     this.browser = null; this.context = null;
-    if (browser) await browser.close().catch(() => {});
+    if (browser) {
+      let timer;
+      try { await Promise.race([browser.close().catch(() => {}), new Promise(resolve => {
+        timer = setTimeout(() => { this.onStuck(); resolve(); }, CLEANUP_BUDGET_MS);
+      })]); } finally { clearTimeout(timer); }
+    }
   }
 }

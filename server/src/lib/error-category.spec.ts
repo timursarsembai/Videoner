@@ -30,3 +30,9 @@ describe('categorizeError', () => {
     ).toBe(ErrorCategory.LOGIN_REQUIRED);
   });
 });
+
+describe('Reddit resolver timeout', () => {
+  it('records an expired metadata request as TIMEOUT', () => {
+    expect(categorizeError('ERROR: Reddit request timed out')).toBe(ErrorCategory.TIMEOUT);
+  });
+});

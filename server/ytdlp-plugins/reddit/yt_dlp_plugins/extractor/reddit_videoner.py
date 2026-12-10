@@ -81,13 +81,15 @@ class VideonerRedditIE(BuiltinRedditIE, plugin_name='videoner'):
             data=json.dumps({'url': url}).encode(), headers={'Content-Type': 'application/json'})
         try:
             opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-            with opener.open(request, timeout=225) as response:
+            with opener.open(request, timeout=165) as response:
                 raw = response.read(1024 * 1024 + 1)
                 if len(raw) > 1024 * 1024:
                     raise ValueError('oversized resolver reply')
                 result = json.loads(raw)
-        except Exception:
+        except Exception as error:
             # urllib/browser exceptions can contain authenticated proxy URLs.
+            if isinstance(error, TimeoutError) or isinstance(getattr(error, 'reason', None), TimeoutError):
+                raise ExtractorError('Reddit request timed out', expected=True) from None
             raise ExtractorError(_UNAVAILABLE, expected=True) from None
         if not result.get('ok'):
             code = result.get('code')
@@ -95,6 +97,8 @@ class VideonerRedditIE(BuiltinRedditIE, plugin_name='videoner'):
                 raise ExtractorError(_ADULT, expected=True)
             if code == 'REDDIT_NO_MEDIA':
                 raise ExtractorError('No video formats found', expected=True)
+            if code in ('REDDIT_CHALLENGE_TIMEOUT', 'REDDIT_INFERENCE_TIMEOUT', 'REDDIT_CHALLENGE_STALLED'):
+                raise ExtractorError('Reddit request timed out', expected=True)
             raise ExtractorError(_UNAVAILABLE, expected=True)
         media = result.get('media') or {}
         if media.get('over_18') is True:

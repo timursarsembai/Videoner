@@ -103,6 +103,27 @@ class CdnReserveTests(unittest.TestCase):
                 module.VideonerRedditIE()._real_extract('https://www.reddit.com/comments/abc123/')
 
 
+class ResolverTimeoutTests(unittest.TestCase):
+    def test_timeout_codes_remain_timeouts_and_never_access_media(self):
+        for code in ('REDDIT_CHALLENGE_TIMEOUT', 'REDDIT_INFERENCE_TIMEOUT', 'REDDIT_CHALLENGE_STALLED'):
+            opener = Mock()
+            opener.open.return_value = io.BytesIO(json.dumps({'ok': False, 'code': code}).encode())
+            with patch.object(module.urllib.request, 'build_opener', return_value=opener), \
+                    patch.object(module, '_cdn_manifest', side_effect=AssertionError('no media access')):
+                with self.assertRaisesRegex(ExtractionError, 'Reddit request timed out'):
+                    module.VideonerRedditIE()._real_extract('https://www.reddit.com/comments/abc123/')
+                self.assertEqual(opener.open.call_args.kwargs['timeout'], 165)
+
+    def test_transport_timeout_is_safe_but_distinct_from_other_network_errors(self):
+        for error, expected in [(TimeoutError('secret'), 'Reddit request timed out'),
+                                (URLError(TimeoutError('secret')), 'Reddit request timed out'),
+                                (URLError('secret'), 'Reddit server access unavailable')]:
+            opener = Mock(); opener.open.side_effect = error
+            with patch.object(module.urllib.request, 'build_opener', return_value=opener):
+                with self.assertRaisesRegex(ExtractionError, expected):
+                    module.VideonerRedditIE()._real_extract('https://www.reddit.com/comments/abc123/')
+
+
 class ShareLinkTests(unittest.TestCase):
     # Короткие ссылки идут отдельным классом (см. VideonerRedditShareIE).
     def test_share_links_match_only_the_share_extractor(self):

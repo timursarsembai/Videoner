@@ -53,3 +53,15 @@ test('diagnostics distinguish a checked Google checkbox from the absent Reddit p
     onEvent: event => events.push(event) }), /CHALLENGE_TIMEOUT/);
   assert.ok(events.some(e => e.stage === 'waiting-challenge' && e.anchorChecked === true));
 });
+
+test('an absent challenge after clicking cannot consume the whole request budget', async () => {
+  let elapsed = 0; const events = [];
+  const page = { frames: () => [],
+    locator: selector => selector === 'body' ? { innerText: async () => 'Prove your humanity' } : { count: async () => 0 },
+    frameLocator: () => ({ locator: () => ({ count: async () => 1, click: async () => {} }) }),
+    waitForTimeout: async ms => { elapsed += ms; } };
+  await assert.rejects(solveChallenge(page, { postId: '6rrwyj', deadline: 150000, now: () => elapsed,
+    onEvent: e => events.push(e) }), /CHALLENGE_STALLED/);
+  assert.ok(elapsed >= 25000 && elapsed < 30000);
+  assert.ok(events.some(e => e.stage === 'challenge-stalled'));
+});

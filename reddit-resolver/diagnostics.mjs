@@ -3,20 +3,22 @@ import { randomBytes } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import { readFileSync } from 'node:fs';
 import { TOPICS } from './selection.mjs';
+import { BROWSER_ERROR_CATEGORIES } from './browser-error.mjs';
 
 const context = new AsyncLocalStorage();
 const STAGES = new Set(['cache-hit', 'source-cache-hit', 'coalesced', 'busy', 'resolve-start',
   'browser-start', 'browser-ready', 'navigation', 'post-found', 'post-snapshot',
-  'waiting-widget', 'waiting-challenge', 'checkbox-clicked', 'challenge-visible',
+  'waiting-widget', 'waiting-challenge', 'checkbox-click-start', 'checkbox-clicked', 'challenge-visible',
   'detect-start', 'detect-done', 'grid-split-start', 'grid-split-done', 'classify-start', 'classify-done',
   'verification-submitted', 'challenge-expired-restart', 'challenge-reload', 'localization',
-  'classification', 'challenge-rejected', 'proxy-session-retry', 'audio-submitted', 'audio-unavailable']);
+  'classification', 'challenge-rejected', 'proxy-session-retry', 'audio-submitted', 'audio-unavailable',
+  'browser-error', 'budget-expired', 'challenge-stalled']);
 const TARGETS = new Set(Object.keys(TOPICS));
 const CODES = new Set(['ADULT_CONTENT', 'AGE_UNVERIFIED', 'INVALID_URL', 'INVALID_CROSSPOST',
   'NO_MEDIA', 'POST_UNAVAILABLE', 'POST_MISMATCH', 'CHALLENGE_TIMEOUT', 'CHALLENGE_EXPIRED',
   'CHALLENGE_REJECTED', 'CHALLENGE_NOT_LOADED', 'CAPTCHA_NETWORK_BLOCKED', 'RATE_LIMITED',
   'NETWORK_BLOCKED', 'IMAGES_TIMEOUT', 'UNSUPPORTED_CHALLENGE', 'PROXY_CONFIG_INVALID',
-  'INFERENCE_UNAVAILABLE', 'INFERENCE_TIMEOUT', 'BUSY', 'UNAVAILABLE'].map(value => `REDDIT_${value}`));
+  'INFERENCE_UNAVAILABLE', 'INFERENCE_TIMEOUT', 'CHALLENGE_STALLED', 'BUSY', 'UNAVAILABLE'].map(value => `REDDIT_${value}`));
 const code = error => CODES.has(error?.message) ? error.message : 'REDDIT_UNAVAILABLE';
 const integer = (value, max) => Number.isInteger(value) && value >= 0 && value <= max;
 
@@ -44,6 +46,7 @@ export class ResolveTrace {
       if (integer(event[key], max)) step[key] = event[key];
     }
     if (TARGETS.has(event.target)) step.target = event.target;
+    if (BROWSER_ERROR_CATEGORIES.has(event.category)) step.category = event.category;
     if (['gb', 'us', 'de'].includes(event.country)) step.country = event.country;
     for (const key of ['matchedPost', 'correctId', 'hasPostType', 'anchorChecked']) if (typeof event[key] === 'boolean') step[key] = event[key];
     if (Array.isArray(event.selected) && event.selected.length <= 16) step.selectedCount = event.selected.length;

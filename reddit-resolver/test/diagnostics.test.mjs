@@ -11,10 +11,13 @@ test('diagnostics retain only safe bounded fields, never raw inputs or errors', 
   trace.record({ stage: 'post-snapshot', matchedPost: true, correctId: false, hasPostType: false, attributes: { title: secret } });
   trace.record({ stage: secret, target: secret });
   trace.record({ stage: 'navigation', status: secret, target: secret, country: secret });
+  trace.record({ stage: 'browser-error', category: 'timeout', message: secret, stack: secret });
+  trace.record({ stage: 'browser-error', category: secret });
   const result = trace.finish(new Error(secret));
   assert.equal(JSON.stringify(result).includes('private-'), false);
   assert.equal(result.code, 'REDDIT_UNAVAILABLE');
   assert.equal(result.stages[0].selectedCount, 2); assert.equal(result.stages[0].target, 'cars');
+  assert.equal(result.stages[3].category, 'timeout');
   assert.equal(result.counts.classification, 1); assert.equal(result.stages[1].hasPostType, false);
   assert.match(result.requestId, /^[a-f0-9]{12}$/);
   assert.equal(trace.finish(new Error('REDDIT_PRIVATE_SECRET')).code, 'REDDIT_UNAVAILABLE');

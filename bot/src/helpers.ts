@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { messages, sitePath, type Lang } from "./i18n.js";
+import { messages, sitePath, redditTimeout, type Lang } from "./i18n.js";
 
 // Раньше весь bot.ts (494 строки) держал это на одном уровне вместе со всеми
 // хендлерами — вынесено в отдельный модуль без побочных эффектов при импорте
@@ -108,9 +108,11 @@ export async function api<T = any>(
   path: string,
   body?: unknown,
   { timeoutMs = path === "/info" ?
-    (typeof (body as any)?.url === "string" && /https?:\/\/(?:[\w.-]+\.)?reddit\.com\/|https?:\/\/redd\.it\//i.test((body as any).url) ? 240_000 : INFO_TIMEOUT_MS)
+    (typeof (body as any)?.url === "string" && /https?:\/\/(?:[\w.-]+\.)?reddit\.com\/|https?:\/\/redd\.it\//i.test((body as any).url) ? 175_000 : INFO_TIMEOUT_MS)
     : API_TIMEOUT_MS } = {},
 ): Promise<T> {
+  const redditInfo = path === '/info' && typeof (body as any)?.url === 'string'
+    && /https?:\/\/(?:[\w.-]+\.)?reddit\.com\/|https?:\/\/redd\.it\//i.test((body as any).url);
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   let res: Response;
@@ -122,12 +124,13 @@ export async function api<T = any>(
       signal: controller.signal,
     });
   } catch (e: any) {
+    clearTimeout(timeout);
     if (e?.name === "AbortError") {
-      throw new Error("Request to server timed out");
+      throw new Error(redditInfo ? 'Reddit request timed out' : "Request to server timed out");
     }
     throw e;
   } finally {
-    clearTimeout(timeout);
+    if (!redditInfo) clearTimeout(timeout);
   }
   // Сервер/прокси иногда отдаёт не-JSON тело (HTML со страницей 502/504) —
   // без этого res.json() бросал бы SyntaxError, которая долетала бы до
@@ -136,7 +139,10 @@ export async function api<T = any>(
   try {
     data = await res.json();
   } catch {
+    if (redditInfo && controller.signal.aborted) throw new Error('Reddit request timed out');
     throw new Error(`API error ${res.status}`);
+  } finally {
+    clearTimeout(timeout);
   }
   if (!res.ok) {
     throw new Error(Array.isArray(data?.message) ? data.message.join("; ") : data?.message || `API error ${res.status}`);
@@ -247,6 +253,7 @@ export function friendlyError(raw: string, lang: Lang): string {
   if (msg.includes("blocked content:")) return m.errorBlockedContent;
   if (msg.includes("tweet without video")) return m.errorTweetNoVideo;
   if (msg.includes("reddit no media")) return m.errorNoVideoContent;
+  if (msg.includes('reddit request timed out')) return redditTimeout[lang];
 
   // Раньше проверки на вход: при региональной блокировке площадка отвечает
   // отказом, похожим на «нужна авторизация», но вход тут ничего не даёт —

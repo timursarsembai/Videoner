@@ -475,6 +475,7 @@ export class InfoService {
 
     if (platform === 'reddit') {
       if (errorMessage.includes('Adult content:')) return ADULT_CONTENT_ERROR;
+      if (errorMessage.includes('Reddit request timed out')) return 'Reddit request timed out';
       if (errorMessage.includes('Reddit server access unavailable')) return 'Reddit server access unavailable';
       if (/no video formats? found|doesn't contain a downloadable video/i.test(errorMessage)) return 'Reddit no media';
     }

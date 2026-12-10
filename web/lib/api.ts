@@ -2,7 +2,7 @@ import { ApiError, DownloadResponse } from "@/types/api";
 import { VideoInfo } from "@/types/youtube";
 import { DownloadItem } from "@/types";
 import axios, { AxiosInstance, AxiosError } from "axios";
-import { waitForRedditInfo } from "./reddit-info-job";
+import { waitForRedditInfo, REDDIT_INFO_WAIT_MS } from "./reddit-info-job";
 import { isRedditUrl } from "./validations/url";
 
 interface ProgressCallbacks {
@@ -49,6 +49,7 @@ class ApiClient {
   }
 
   async getVideoInfo(url: string, turnstileToken: string): Promise<VideoInfo> {
+    const deadline = Date.now() + REDDIT_INFO_WAIT_MS;
     try {
       // const platform = detectPlatform(url)!;
       const response = await this.client.post<VideoInfo | { jobId: string }>(`/info`, {
@@ -57,8 +58,8 @@ class ApiClient {
       }, isRedditUrl(url) ? { timeout: 20000 } : {});
       if (response.status === 202 && 'jobId' in response.data) {
         const jobId = response.data.jobId;
-        return await waitForRedditInfo<VideoInfo>(async () =>
-          (await this.client.get(`/info/jobs/${encodeURIComponent(jobId)}`, { timeout: 20000 })).data);
+        return await waitForRedditInfo<VideoInfo>(async timeoutMs =>
+          (await this.client.get(`/info/jobs/${encodeURIComponent(jobId)}`, { timeout: timeoutMs })).data, { deadline });
       }
       return response.data as VideoInfo;
     } catch (error) {

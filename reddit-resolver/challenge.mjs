@@ -22,6 +22,7 @@ export async function solveChallenge(page, { deadline, postId, onEvent = () => {
   let repeatedVerification = 0;
   let expiredRestarts = 0;
   let widgetMissingSince = null;
+  let challengeMissingSince = null;
   for (let round = 0; round < 18 && now() < deadline;) {
     let currentId = postId || safeRedditPostUrl(page.url())?.id;
     if (!currentId) {
@@ -44,6 +45,11 @@ export async function solveChallenge(page, { deadline, postId, onEvent = () => {
     if (!count) {
       if (!checkboxClicked) onEvent({ stage: 'waiting-widget' });
       if (checkboxClicked) {
+        challengeMissingSince ??= now();
+        if (now() - challengeMissingSince >= 25000) {
+          onEvent({ stage: 'challenge-stalled' });
+          throw new Error('REDDIT_CHALLENGE_STALLED');
+        }
         const anchorFrame = page.frames().find(f => /\/recaptcha\/(?:api2|enterprise)\/anchor/.test(f.url()));
         const message = await anchorFrame?.locator('body').innerText({ timeout: 2000 }).catch(() => '');
         const checked = await anchorFrame?.locator('#recaptcha-anchor').getAttribute('aria-checked',
@@ -60,7 +66,8 @@ export async function solveChallenge(page, { deadline, postId, onEvent = () => {
         const anchor = page.frameLocator('iframe[src*="recaptcha"][src*="anchor"]').locator('#recaptcha-anchor');
         if (await anchor.count().catch(() => 0)) {
           widgetMissingSince = null;
-          await anchor.click({ timeout: 5000 }); checkboxClicked = true;
+          onEvent({ stage: 'checkbox-click-start' });
+          await anchor.click({ timeout: 5000 }); checkboxClicked = true; challengeMissingSince = null;
           onEvent({ stage: 'checkbox-clicked' });
         } else if (/Prove your humanity/i.test(text)) {
           widgetMissingSince ??= now();
@@ -87,6 +94,7 @@ export async function solveChallenge(page, { deadline, postId, onEvent = () => {
       }
     };
     onEvent({ stage: 'challenge-visible', count });
+    challengeMissingSince = null;
     const description = await frame.locator('.rc-imageselect-desc-wrapper').innerText({ timeout: 3000 });
     round++;
     const target = challengeTarget(description);

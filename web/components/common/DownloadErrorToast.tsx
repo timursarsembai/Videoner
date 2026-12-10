@@ -4,7 +4,7 @@ import Link from "next/link";
 import { toast, type Toast } from "react-hot-toast";
 
 import { TranslationKey } from "@/lib/i18n/context";
-import { Language } from "@/lib/i18n/translations";
+import { Language, redditTimeout } from "@/lib/i18n/translations";
 import { browserCanHelp, extensionPageHref } from "@/lib/extension-hint";
 import { redditCopy } from "@/lib/i18n/reddit-copy";
 import { isRedditUrl } from "@/lib/validations/url";
@@ -38,6 +38,10 @@ export function showDownloadError(
   }
   if (isRedditUrl(url) && /reddit no media|no video formats? found|doesn't contain a downloadable video/i.test(message)) {
     toast.error(redditCopy[language].noMedia);
+    return;
+  }
+  if (isRedditUrl(url) && /reddit request timed out/i.test(message)) {
+    toast.error(redditTimeout[language]);
     return;
   }
   if (message.startsWith("Tweet without video")) {

@@ -13,7 +13,10 @@ const xvfb = await startDisplay({ onLost: () => {
   process.exit(1);
 });
 const display = xvfb.display;
-const resolver = new RedditResolver({ display, onEvent: resolverEvent });
+const resolver = new RedditResolver({ display, onEvent: resolverEvent, onStuck: () => {
+  console.error(JSON.stringify({ event: 'resolver-recovery', code: 'REDDIT_CLEANUP_TIMEOUT' }));
+  process.exit(1);
+} });
 const reply = (res, status, data) => {
   if (res.destroyed || res.writableEnded) return;
   res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });

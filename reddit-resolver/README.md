@@ -110,7 +110,7 @@ or the normalized result/error. Each browser/proxy request has a 20-second
 timeout; extraction continues in the API process across polling requests.
 Creation keeps the existing Turnstile and URL checks. Jobs are API-key scoped,
 bounded, expire, and status replies use `Cache-Control: no-store`.
-The bot keeps its existing synchronous 240-second wait.
+The bot and website share a maximum 175-second metadata wait (see deadline notes below).
 The site sends an HMAC-derived visitor scope (no raw IP in that header): pending
 jobs are limited to two per visitor and eight overall. Polling has its own
 60/minute visitor bucket, preserves authentication and API-key rate limits, and
@@ -193,7 +193,18 @@ HTML/body text, titles, proxy credentials, cookies, model scores or screenshots.
 `POST_MISMATCH` includes only boolean readiness flags; a checked Google anchor
 without a post can be distinguished from a still-unsolved checkbox. Existing
 `resolve-failed` lines remain available. This instrumentation does not change
-models, retry policy, age checks or configured deadlines. The 200-second budget
-is checked between asynchronous operations; it is not currently a hard wall
-around every browser wait. A timeout summary alone is not evidence of a bad
+models or age checks. At the time this instrumentation shipped, the 200-second
+budget was checked only between asynchronous operations; the deadline changes
+described below replace that behavior. A timeout summary alone is not evidence of a bad
 proxy or of a change to Google's challenge format.
+
+
+## Bounded Reddit metadata work (December 10 candidate)
+
+See `../docs/reddit-deadline-2026-12-10.md` for evidence, cancellation/recovery,
+46-language timeout text, offline checks and the required post-deploy sample.
+The resolver has one 150 s budget, a bounded 5 s cleanup/recovery window, and
+one retry only while enough time remains. The plugin waits up to 165 s, and
+the bot/site metadata path up to 175 s including website job creation. A stalled
+post-challenge wait ends early. These bounds prevent long waits and retain
+safe failure categories; live download reliability still needs measurement.

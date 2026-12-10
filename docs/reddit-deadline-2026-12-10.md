@@ -92,3 +92,65 @@ Final checks: 58/58 resolver tests; Prisma generate, server build type check and
 27/27 tests across root and nested test files; 9/9 Python plugin tests.
 Both translation maps contain all 46 supported languages. Source diff checks
 passed. These are pre-deployment checks, not a live Reddit success-rate sample.
+
+## Post-deployment acceptance: 2026-12-10 UTC
+
+Owner-approved release `5be6ecc` was deployed from the main checkout to API,
+resolver, bot and website. Previous service images and service-specific rollback
+instructions were saved privately. No schema migration was needed.
+
+Ten different candidate public posts were tested sequentially between 10:47 and
+11:18 UTC, with 35-second pauses, alternating synchronous API requests and the
+website-style asynchronous job flow. None used cached metadata. Their actual
+media eligibility could not be established because no post metadata was obtained.
+
+**Metadata: 0/10. Complete media downloads: 0/10. Downloading is not restored.**
+
+| Post | Request mode | Observed seconds | Resolver result |
+| --- | --- | ---: | --- |
+| 1xxc74w | sync | 153.3 | REDDIT_CHALLENGE_TIMEOUT |
+| 1x8ihpa | async | 158.3 | REDDIT_CHALLENGE_TIMEOUT |
+| 1xxg5y3 | sync | 153.5 | REDDIT_CHALLENGE_TIMEOUT |
+| 1uxot5b | async | 159.7 | REDDIT_CHALLENGE_TIMEOUT |
+| 1un1bkl | sync | 154.7 | REDDIT_CHALLENGE_TIMEOUT |
+| 1uhhn20 | async | 155.0 | REDDIT_CHALLENGE_TIMEOUT |
+| 1uq6q71 | sync | 136.8 | REDDIT_NETWORK_BLOCKED |
+| 1ujf7fd | async | 153.6 | REDDIT_CHALLENGE_TIMEOUT |
+| 1usdv0m | sync | 62.2 | REDDIT_NETWORK_BLOCKED |
+| 1egl14d | async | 159.8 | REDDIT_CHALLENGE_TIMEOUT |
+
+Eight requests exhausted the 150-second resolver budget; two encountered
+`REDDIT_NETWORK_BLOCKED`. End-to-end observed failures took 62.2–159.9 seconds,
+below the 175-second client limit and the requested three-minute ceiling.
+Both request modes returned handled errors. No request reached media acquisition,
+so sound, DASH layouts, crosspost resolution, CDN download and public file delivery
+remain unverified in this live sample.
+
+Browser startup succeeded in every case (one initial network error recovered on
+retry). Challenge rounds and verification submissions occurred, but access to the
+post was never obtained. The supplied iPad case spent approximately 55 seconds
+in heavy detection and submitted its final verification around second 144; the
+shared budget expired at second 150. This identifies where time went, but does
+not prove that adding CPU or extending the deadline would make verification pass.
+The two network-blocked responses do not establish that the proxy itself failed.
+
+One resolver recovery event, `REDDIT_CLEANUP_TIMEOUT`, caused its supervised restart
+after the fourth case. It recovered to healthy and served subsequent attempts.
+Its container reports one restart and no OOM kill; API, bot and website report
+zero restarts and retained the deployed images. The main API remained running.
+
+At the final check the website returned HTTP 200 inside its container. A direct
+public request from this host received HTTP 403, so external website accessibility
+is not certified by that check. No public media URL was available to test.
+
+The release delivers bounded waiting, error classification and recovery, not a
+working Reddit download path. It remains deployed because this sample establishes
+continued access failure, not a regression against a contemporaneous old-image
+baseline. No further rollout or resource change was performed. Previous images
+remain available for an owner-directed rollback. Follow-up should distinguish
+access rejection from inference cost before proposing another change; do not
+promise that proxy rotation, more CPU or longer waits will restore access.
+
+Private acceptance checkpoints, full structured traces and deployment logs are
+stored outside Git. Only public post identifiers and aggregate diagnostics are
+recorded here.

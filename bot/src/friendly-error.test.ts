@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { extensionLinkFor, extensionPageFor, failedDownloadText, friendlyError, isYoutubeDailyLimitError, siteLinkFor } from "./helpers.js";
-import { messages } from "./i18n.js";
+import { LANGS, messages } from "./i18n.js";
+import { VK_POST_TEXTS } from "./vk-post-texts.js";
 
 test("Instagram: пустой ответ — понятный текст, а не сырой yt-dlp", () => {
   // Дословно то, что получил человек 06.10.2026.
@@ -185,4 +186,11 @@ test("запрещённая тема — нейтральный текст на
   const raw = "Blocked content: Videoner does not download this video.";
   assert.equal(friendlyError(raw, "ru"), messages.ru.errorBlockedContent);
   assert.equal(friendlyError(raw, "kk"), messages.kk.errorBlockedContent);
+});
+
+test("VK post errors are explained in every language", () => {
+  for (const lang of LANGS) {
+    assert.equal(friendlyError("VK post unavailable: it was deleted or only members and friends can see it.", lang), VK_POST_TEXTS[lang].unavailable);
+    assert.equal(friendlyError("VK post without media: there are no photos or videos to download.", lang), VK_POST_TEXTS[lang].noMedia);
+  }
 });

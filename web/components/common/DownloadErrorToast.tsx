@@ -7,6 +7,7 @@ import { TranslationKey } from "@/lib/i18n/context";
 import { Language, redditTimeout } from "@/lib/i18n/translations";
 import { browserCanHelp, extensionPageHref } from "@/lib/extension-hint";
 import { redditCopy } from "@/lib/i18n/reddit-copy";
+import { VK_POST_TEXTS } from "@/lib/i18n/vk-post";
 import { isRedditUrl } from "@/lib/validations/url";
 
 // Ошибка получения или скачивания ролика. Если площадка не отдала его нашему
@@ -42,6 +43,12 @@ export function showDownloadError(
   }
   if (isRedditUrl(url) && /reddit request timed out/i.test(message)) {
     toast.error(redditTimeout[language]);
+    return;
+  }
+  // Пост ВК (server/src/lib/vk-post.ts).
+  if (message.startsWith("VK post unavailable") || message.startsWith("VK post without media")) {
+    const texts = VK_POST_TEXTS[language];
+    toast.error(message.startsWith("VK post unavailable") ? texts.unavailable : texts.noMedia);
     return;
   }
   if (message.startsWith("Tweet without video")) {

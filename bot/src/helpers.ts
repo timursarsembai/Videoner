@@ -1,5 +1,6 @@
 import { createHmac } from "node:crypto";
 import { messages, sitePath, redditTimeout, type Lang } from "./i18n.js";
+import { VK_POST_TEXTS } from "./vk-post-texts.js";
 
 // Раньше весь bot.ts (494 строки) держал это на одном уровне вместе со всеми
 // хендлерами — вынесено в отдельный модуль без побочных эффектов при импорте
@@ -252,6 +253,9 @@ export function friendlyError(raw: string, lang: Lang): string {
   // Тема, которую Videoner не скачивает (server/src/lib/blocked-content.ts).
   if (msg.includes("blocked content:")) return m.errorBlockedContent;
   if (msg.includes("tweet without video")) return m.errorTweetNoVideo;
+  // Пост ВК (server/src/lib/vk-post.ts).
+  if (msg.includes("vk post unavailable")) return VK_POST_TEXTS[lang].unavailable;
+  if (msg.includes("vk post without media")) return VK_POST_TEXTS[lang].noMedia;
   if (msg.includes("reddit no media")) return m.errorNoVideoContent;
   if (msg.includes('reddit request timed out')) return redditTimeout[lang];
 

@@ -250,6 +250,7 @@ export const isVkUrl = (url: string) => {
       "m.vk.com",
       "vk.ru",
       "www.vk.ru",
+      "m.vk.ru",
       "vkvideo.ru",
       "www.vkvideo.ru",
     ];
@@ -261,7 +262,15 @@ export const isVkUrl = (url: string) => {
     const path = urlObj.pathname.toLowerCase();
 
     // vk.com/video-12345_67890, vk.com/clip12345_67890
-    return /^\/(video|clip)-?\d+_\d+/.test(path);
+    if (/^\/(video|clip)-?\d+_\d+/.test(path)) return true;
+
+    // Пост на стене: фото и видео (server/src/lib/vk-post.ts) — по своей
+    // ссылке или открытый поверх страницы группы (?w=wall-1_2).
+    if (hostname.endsWith("vkvideo.ru")) return false;
+    return (
+      /^\/wall-?\d+_\d+\/?$/.test(path) ||
+      /^wall-?\d+_\d+/i.test(urlObj.searchParams.get("w") ?? "")
+    );
   } catch {
     return false;
   }

@@ -1,3 +1,4 @@
+import { vkPostId } from 'src/lib/vk-post';
 import { Platform } from 'src/types';
 
 export const isValidUrl = (url: string) => {
@@ -265,6 +266,7 @@ export const isVkUrl = (url: string) => {
       'm.vk.com',
       'vk.ru',
       'www.vk.ru',
+      'm.vk.ru',
       'vkvideo.ru',
       'www.vkvideo.ru',
     ];
@@ -274,6 +276,9 @@ export const isVkUrl = (url: string) => {
     }
 
     const path = urlObj.pathname.toLowerCase();
+
+    // Пост на стене: фото и видео (lib/vk-post.ts).
+    if (vkPostId(url)) return true;
 
     // vk.com/video-12345_67890, vk.com/clip12345_67890
     return /^\/(video|clip)-?\d+_\d+/.test(path);

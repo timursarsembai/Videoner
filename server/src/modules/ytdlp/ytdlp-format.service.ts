@@ -3,6 +3,7 @@ import { PlaylistVideoInfo, YtdlpVideoInfo } from '../../types/youtube';
 import { YtdlpProcessService } from './ytdlp-process.service';
 import { fetchInstagramStoryInfo, isInstagramStoryUrl } from 'src/lib/instagram-story';
 import { PlaylistEntry, playlistEntriesFromFlat } from 'src/lib/youtube-playlist';
+import { fetchVkPostInfo, vkPostId } from 'src/lib/vk-post';
 import { fetchTiktokPhotoInfo, isTiktokPhotoUrl, tiktokPhotoUrlFromError } from 'src/lib/tiktok-photo';
 
 // Сколько живут метаданные в кеше и сколько записей держим. Одно скачивание
@@ -111,6 +112,12 @@ export class YtdlpFormatService {
     url: string,
     options?: { skipCookies?: boolean; allowPhotos?: boolean; cookiesContent?: string },
   ): Promise<string> {
+    // Пост ВК собираем сами (lib/vk-post.ts), yt-dlp — только для видео из
+    // него. Здесь, а не выше, — чтобы готовый ответ жил в общем кеше: его
+    // спрашивают дважды, /info и следом /download.
+    if (vkPostId(url)) {
+      return JSON.stringify(await fetchVkPostInfo(url, (video) => this.getInfoViaYtdlp(video, { skipCookies: options?.skipCookies })));
+    }
     // --dump-single-json, а НЕ --dump-json: второй печатает по объекту на
     // каждый элемент поста, и JSON.parse всего вывода падает на второй строке
     // («Unexpected non-whitespace character ... line 2 column 1»). Любая

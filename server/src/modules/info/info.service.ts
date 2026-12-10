@@ -45,7 +45,7 @@ import {
   tweetHiddenFromGuests,
 } from 'src/lib/adult-content';
 import { capYoutubeQualities } from 'src/lib/youtube-budget';
-import { estimateSizes } from 'src/lib/file-size';
+import { estimatePostSizes, estimateSizes } from 'src/lib/file-size';
 import {
   describeItems,
   entryKind,
@@ -196,7 +196,11 @@ export class InfoService {
         // поста из нескольких файлов размер на кнопке ничего бы не значил.
         sizes:
           entries.length > 1
-            ? { video: {}, audio: {} }
+            ? // В посте ВК бывают и фильмы: без веса бот предложил бы качество,
+              // которое Telegram не примет.
+              platform === 'vk'
+              ? estimatePostSizes(entries.filter((e) => entryKind(e) === 'video'), platform, allFormats)
+              : { video: {}, audio: {} }
             : estimateSizes(info, platform, allFormats),
         extensions: allExtensions,
         tags: info.tags || [],
@@ -374,6 +378,11 @@ export class InfoService {
           (entry) => entryKind(entry) === 'video',
         );
         videoFormats = videoEntries.flatMap((entry) => getVideoFormats(entry));
+        // Старые ролики ВК: известна только высота (ширины нет), а бывает и
+        // одно 144p. Без качеств пост с фото и видео сошёл бы за «только фото».
+        if (platform === 'vk' && !videoFormats.length) {
+          videoFormats = videoEntries.flatMap((entry) => entry.formats.filter((f) => f.height).map((f) => `${f.height}p`));
+        }
         // У карусели элементы разного размера, и объединение выходит вперемешку
         // (720p, 1080p, 360p...). Сортируем по убыванию — но ТОЛЬКО для
         // карусели: у одиночного поста порядок задаёт yt-dlp, и сайт берёт из

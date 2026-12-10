@@ -2,14 +2,20 @@
 //
 // Для постов соцсетей — TikTok, Instagram, Threads, X, Facebook, Pinterest —
 // под названием идёт текст поста: ради него такие ролики часто и пересылают.
+// Пост на стене ВК (vk.com/wall…) — тоже пост соцсети, а ролик ВК — нет.
 // У видеохостингов (YouTube, VK, Rutube…) описание — простыня ссылок и
 // тайм-кодов, его не берём.
 const POST_HOSTS = /(^|\.)(tiktok\.com|instagram\.com|threads\.(net|com)|x\.com|twitter\.com|facebook\.com|fb\.watch|pinterest\.[a-z.]+|pin\.it)$/i;
 
+function isVkWallPost(url: string): boolean {
+  const u = new URL(url);
+  return /(^|\.)vk\.(com|ru)$/i.test(u.hostname) && (/^\/wall-?\d+_\d+/i.test(u.pathname) || /^wall-?\d+_\d+/i.test(u.searchParams.get("w") ?? ""));
+}
+
 export function postDescription(url: string, description: string | undefined): string | undefined {
   if (!description?.trim()) return undefined;
   try {
-    return POST_HOSTS.test(new URL(url).hostname) ? description.trim() : undefined;
+    return POST_HOSTS.test(new URL(url).hostname) || isVkWallPost(url) ? description.trim() : undefined;
   } catch {
     return undefined;
   }

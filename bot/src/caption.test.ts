@@ -26,3 +26,9 @@ test("caption keeps the post text and stays under 1024", () => {
   assert.ok(long.length <= 1024);
   assert.ok(long.includes("@videonerdownload"));
 });
+
+test("VK wall post keeps its text, VK video does not", () => {
+  assert.equal(postDescription("https://vk.ru/wall-1_2", "текст"), "текст");
+  assert.equal(postDescription("https://vk.com/team?w=wall-1_2", "текст"), "текст");
+  assert.equal(postDescription("https://vk.com/video-1_2", "текст"), undefined);
+});

@@ -17,6 +17,10 @@ export function categorizeError(raw: string): ErrorCategory {
     return ErrorCategory.NO_VIDEO_CONTENT;
   }
 
+  // Пост ВК (lib/vk-post.ts): удалён или виден только своим / без фото и видео.
+  if (msg.includes('vk post unavailable')) return ErrorCategory.LOGIN_REQUIRED;
+  if (msg.includes('vk post without media')) return ErrorCategory.NO_VIDEO_CONTENT;
+
   // Региональная блокировка. Проверяется раньше LOGIN_REQUIRED намеренно:
   // вход тут не поможет, ролик не отдают нашему адресу в принципе. Ловим и
   // сырой код TikTok (10231 = "cross_border_violation"), и уже причёсанный

@@ -1100,7 +1100,10 @@ export class YtdlpProcessService implements OnModuleInit {
     // forceInfoJson — качать по готовым метаданным и на других площадках:
     // сторис Instagram, метаданные которых собраны мимо yt-dlp
     // (lib/instagram-story.ts) — сам он их разобрать не может.
-    extras?: { infoJson?: string; cookiesContent?: string; forceInfoJson?: boolean },
+    // infoJsonOnly — и не возвращаться к странице, если первая попытка упала:
+    // пост ВК (lib/vk-post.ts) yt-dlp прочёл бы иначе — без фото, с другими
+    // номерами файлов и с музыкой.
+    extras?: { infoJson?: string; cookiesContent?: string; forceInfoJson?: boolean; infoJsonOnly?: boolean },
   ): Promise<Observable<ProgressType | Error>> {
     const subject = new Subject<ProgressType | Error>();
     const parseUrl = parseAndValidateUrl(url, platform);
@@ -1150,7 +1153,15 @@ export class YtdlpProcessService implements OnModuleInit {
             .toString(36)
             .slice(2, 8)}.json`,
         );
-        fsSync.writeFileSync(infoFile, extras.infoJson);
+        // Без адреса поста yt-dlp не сможет сам вернуться к странице (он это
+        // делает внутри одного запуска, мимо наших повторов).
+        fsSync.writeFileSync(
+          infoFile,
+          extras.infoJsonOnly ? JSON.stringify({ ...JSON.parse(extras.infoJson), webpage_url: undefined }) : extras.infoJson,
+        );
+        // Иначе yt-dlp «чистит» готовые метаданные и выбрасывает из плейлиста
+        // сам список элементов.
+        if (isPlaylistDownload) processArgs.push('--no-clean-info-json');
       } catch {
         // Не записали — качаем обычным путём, это лишь упущенная экономия.
         infoFile = null;
@@ -1306,7 +1317,7 @@ export class YtdlpProcessService implements OnModuleInit {
           // в них могли протухнуть или не подойти. Повторяем обычным путём,
           // и уже там сработают все остальные повторы ниже: так сбой
           // экономии стоит одной лишней попытки, а не скачивания.
-          if (useInfoFile && !progressEmitted && !(platform === 'reddit' && isRedditCdnBlock(errorMessage))) {
+          if (useInfoFile && !extras?.infoJsonOnly && !progressEmitted && !(platform === 'reddit' && isRedditCdnBlock(errorMessage))) {
             pendingRetry = 'fresh';
             return;
           }
@@ -1425,7 +1436,7 @@ export class YtdlpProcessService implements OnModuleInit {
           if (pendingRetry === 'region') {
             useRegion = true;
             regionTried = true;
-            useInfoFile = false;
+            if (!extras?.infoJsonOnly) useInfoFile = false;
             console.warn(`[region] ${platform}: основной маршрут не пустил, качаю через Казахстан`);
             startAttempt();
             return;
@@ -1464,7 +1475,7 @@ export class YtdlpProcessService implements OnModuleInit {
               downloadProxy = next;
               // Готовые метаданные получены через прежний прокси, и ссылки в
               // них привязаны к его адресу — с нового берём заново.
-              if (platform !== 'reddit') useInfoFile = false;
+              if (platform !== 'reddit' && !extras?.infoJsonOnly) useInfoFile = false;
               startAttempt();
               return;
             }

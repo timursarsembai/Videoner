@@ -167,6 +167,23 @@ export function estimateSizes(
   return { video, audio };
 }
 
+// Вес поста из нескольких файлов — сумма по видео. Если хоть один ролик
+// оценить нельзя, качество остаётся без подписи: половина веса хуже, чем ничего.
+export function estimatePostSizes(
+  videos: SizedInfo[],
+  platform: string,
+  qualities: { video: string[]; audio: string[] },
+): { video: Record<string, number>; audio: Record<string, number> } {
+  const each = videos.map((v) => estimateSizes(v, platform, qualities));
+  const sum = (kind: 'video' | 'audio') =>
+    Object.fromEntries(
+      qualities[kind]
+        .filter((q) => each.length > 0 && each.every((s) => s[kind][q]))
+        .map((q) => [q, each.reduce((total, s) => total + s[kind][q], 0)]),
+    );
+  return { video: sum('video'), audio: sum('audio') };
+}
+
 function envMegabytes(name: string, fallback: number): number {
   const value = Number(process.env[name]);
   return (Number.isFinite(value) && value > 0 ? value : fallback) * 1024 ** 2;

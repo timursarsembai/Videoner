@@ -79,6 +79,7 @@ import { ADULT_WATCH_ERROR } from 'src/lib/adult-watch';
 import { AdultAuthorsService } from '../adult-authors/adult-authors.service';
 import { errorText } from 'src/lib/error-text';
 import { USER_AGENT as TIKTOK_USER_AGENT } from 'src/lib/tiktok-photo';
+import { VK_POST_EXTRACTOR, vkPostId } from 'src/lib/vk-post';
 import { contentMeta, type ContentMeta } from 'src/lib/content-meta';
 import type { YtdlpVideoInfo } from 'src/types/youtube';
 
@@ -136,6 +137,20 @@ interface CachedFile {
 const TELEGRAM_FILE_ID_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 const execFileAsync = promisify(execFile);
+
+// Посты, данные которых собраны мимо yt-dlp: сам он их страницу не разберёт
+// (сторис Instagram) или разберёт иначе (пост ВК — без фото и с музыкой).
+// Качаем по готовым данным, а пост ВК — только по ним.
+function ownInfoJson(info: { extractor?: string }): { forceInfoJson: boolean; infoJsonOnly: boolean } {
+  const vkPost = info.extractor === VK_POST_EXTRACTOR;
+  return { forceInfoJson: vkPost || info.extractor === 'instagram:story', infoJsonOnly: vkPost };
+}
+
+// Пост ВК с одним роликом — это сам ролик: yt-dlp получает его адрес, а не
+// адрес поста.
+function ytdlpUrl(url: string, info: { extractor?: string; webpage_url?: string }): string {
+  return vkPostId(url) && info.extractor !== VK_POST_EXTRACTOR && info.webpage_url ? info.webpage_url : url;
+}
 
 // Перекодировка готового mp3 в запрошенный вид — для звука фото-поста,
 // который приходит mp3 (downloadAudio). Кодек и контейнер — явно: по одному
@@ -1110,7 +1125,8 @@ export class DownloadService {
           saved += 1;
           continue;
         }
-        const response = await fetch(target.url);
+        // Разовый обрыв связи не должен стоить снимка — пробуем ещё раз.
+        const response = await fetch(target.url).catch(() => fetch(target.url));
         if (!response.ok) {
           throw new Error(`HTTP ${response.status}`);
         }
@@ -1556,6 +1572,11 @@ export class DownloadService {
           meta,
           platform,
         );
+      } else if (platform === 'vk' && hasVideo) {
+        // В посте ВК бывают и фильмы — предел держим по каждому файлу.
+        for (const entry of playlistEntries(info).filter((e) => entryKind(e) === 'video')) {
+          this.enforceSizeLimit(estimateVideoSize(entry, quality, platform), meta, platform);
+        }
       }
 
       // Скачанное по чужому входу в общий кеш не кладём и из него не берём:
@@ -1701,7 +1722,7 @@ export class DownloadService {
       // Start video download
       this.ytdlp
         .download(
-          url,
+          ytdlpUrl(url, info),
           (req as any).platform,
           {
             filter: 'mergevideo',
@@ -1717,7 +1738,7 @@ export class DownloadService {
           {
             infoJson: JSON.stringify(info),
             cookiesContent: userCookies,
-            forceInfoJson: info.extractor === 'instagram:story',
+            ...ownInfoJson(info),
           },
         )
         .then((progress$) => {
@@ -1926,7 +1947,7 @@ export class DownloadService {
       }
 
       // Audio download
-      const progress$ = await this.ytdlp.download(url, (req as any).platform, {
+      const progress$ = await this.ytdlp.download(ytdlpUrl(url, info), (req as any).platform, {
         filter: 'audioonly',
         quality: quality,
         // Тот же audioExtension, что и в имени файла: иначе имя и реальный
@@ -1941,7 +1962,7 @@ export class DownloadService {
       } as any, {
         infoJson: JSON.stringify(info),
         cookiesContent: userCookies,
-        forceInfoJson: info.extractor === 'instagram:story',
+        ...ownInfoJson(info),
       });
 
       this.subscribeToDownloadProgress(progress$, download.id, progressSubject, async () => {

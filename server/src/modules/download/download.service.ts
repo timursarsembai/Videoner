@@ -399,7 +399,11 @@ export class DownloadService {
     extension: string,
   ): string | null {
     if (!platform || !info?.id || platform === 'getcourse') return null;
-    return `${platform}:${info.id}:${kind}:${quality}:${extension}`;
+    // vk2 — до 11.12.2026 вертикальные клипы сохранялись мельче, чем написано
+    // на кнопке; такие файлы из кеша больше не отдаём. Пометка в начале: части
+    // с конца разбирает cardFor.
+    const prefix = platform === 'vk' && kind === 'v' ? 'vk2' : platform;
+    return `${prefix}:${info.id}:${kind}:${quality}:${extension}`;
   }
 
   // Ищет, чем ответить на повтор без нового скачивания. Два вида попадания:

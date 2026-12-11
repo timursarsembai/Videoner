@@ -277,10 +277,17 @@ export function parseDownloadOptions<T extends DownloadKeyWord>(
       // (проверено ffprobe), то есть обычный mp4, который играет на iPhone.
       // HLS с отдельной дорожкой не берём: дорожек у VK несколько, без кодека
       // и языка в метаданных, а названия у них свои у каждого ролика. Нет
-      // HLS — откатываемся на прежнюю цепочку.
+      // HLS — откатываемся на прогрессивный файл.
+      //
+      // Качество выбирает сортировка res (короткая сторона), а не [height<=N]:
+      // у вертикального клипа высота — длинная сторона, и «360p» приходило
+      // кадром 144x256 (поймано 10.12.2026). Подпись на кнопке и оценка веса
+      // (lib/file-size.ts) тоже считаются по короткой стороне.
       formatArr = [
         '-f',
-        `b[protocol^=m3u8][height<=${height}]/b[height<=${height}][ext=mp4]/bv*[height<=${height}]+ba/b[height<=${height}]/b`,
+        'b[protocol^=m3u8]/b[ext=mp4]/bv*+ba/b',
+        '-S',
+        `res:${height}`,
         '--merge-output-format',
         'mp4',
         '--concurrent-fragments',

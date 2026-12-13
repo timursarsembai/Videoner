@@ -168,12 +168,30 @@ function extractInPage(code) {
     return Boolean(media && media.code && !media.text_post_app_info);
   };
 
+  // Прикреплённый пост: цитата, репост или видео карточкой. Своего медиа у
+  // поста тогда нет — оно во вложенном (так же разбирает плагин yt-dlp,
+  // server/ytdlp-plugins/threads, _attached_post).
+  const attached = (obj) => {
+    const share = obj.text_post_app_info && obj.text_post_app_info.share_info;
+    if (!share) return null;
+    for (const key of ['quoted_attachment_post', 'reposted_post', 'quoted_post']) {
+      const post = share[key];
+      if (!post) continue;
+      const candidates = post.image_versions2 && post.image_versions2.candidates;
+      if ((post.carousel_media && post.carousel_media.length) || (post.video_versions && post.video_versions.length) || (candidates && candidates.length)) {
+        return post;
+      }
+    }
+    return null;
+  };
+
   const richness = (obj) => {
     if (obj.carousel_media && obj.carousel_media.length) return 3;
     if (obj.video_versions && obj.video_versions.length) return 2;
     const candidates = obj.image_versions2 && obj.image_versions2.candidates;
     if (candidates && candidates.length) return 1;
     if (linkedAttachment(obj)) return 1;
+    if (attached(obj)) return 1;
     return 0;
   };
 
@@ -214,6 +232,10 @@ function hasMedia(node) {
   // Прикреплённая запись Instagram — тоже медиа, просто забираемое не отсюда.
   const linked = node.text_post_app_info && node.text_post_app_info.linked_inline_media;
   if (linked && linked.code && !linked.text_post_app_info) return true;
+  // Прикреплённый пост Threads (цитата, репост, видео карточкой) — медиа в нём.
+  const share = (node.text_post_app_info && node.text_post_app_info.share_info) || {};
+  const nested = ['quoted_attachment_post', 'reposted_post', 'quoted_post'].map((key) => share[key]).filter(Boolean);
+  if (nested.some((post) => post !== node && hasMedia(post))) return true;
   const own = (item) =>
     Boolean(
       (item.video_versions && item.video_versions.length) ||

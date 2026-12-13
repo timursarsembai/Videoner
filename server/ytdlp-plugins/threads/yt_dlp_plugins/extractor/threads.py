@@ -200,7 +200,26 @@ class ThreadsIE(InfoExtractor):
         # равно содержательный, и «худому» двойнику его предпочесть надо.
         if cls._linked_instagram_code(node):
             return 1
+        if cls._attached_post(node):
+            return 1
         return 0
+
+    @classmethod
+    def _attached_post(cls, node):
+        """Пост Threads, прикреплённый к этому: цитата, репост или видео,
+        вложенное карточкой (quoted_attachment_post). Своего медиа у такого
+        поста нет — ролик лежит во вложенном. Поймано 11.12.2026 на
+        threads.com/share/BAR1xOg75K: текст автора, а под ним чужое видео.
+        """
+        share = traverse_obj(node, ('text_post_app_info', 'share_info'))
+        if not isinstance(share, dict):
+            return None
+        for key in ('quoted_attachment_post', 'reposted_post', 'quoted_post'):
+            post = share.get(key)
+            if isinstance(post, dict) and (
+                    cls._carousel_items(post) or post.get('video_versions') or cls._candidates(post)):
+                return post
+        return None
 
     @staticmethod
     def _unescape(blob):
@@ -478,6 +497,13 @@ class ThreadsIE(InfoExtractor):
             if linked:
                 entries = self._entries(
                     self._instagram_node(linked), linked, url, common)
+
+        if not entries:
+            # Так же и с прикреплённым постом Threads: файл из него, подпись
+            # и автор — того, на чей пост прислали ссылку.
+            attached = self._attached_post(node)
+            if attached:
+                entries = self._entries(attached, attached.get('code') or code, url, common)
 
         if not entries:
             return None

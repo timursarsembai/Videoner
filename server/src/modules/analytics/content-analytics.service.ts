@@ -131,7 +131,7 @@ export class ContentAnalyticsService {
         : [],
     });
     const acc = new Map<TopicId, Acc>();
-    // Тихий режим запрета религий (lib/blocked-content.ts): что было бы запрещено.
+    // Религии под запретом (lib/blocked-content.ts): что из скачанного попало бы под него.
     const wouldBlock = empty();
     for (const r of rows) {
       for (const id of topicsOf(r)) {
@@ -141,7 +141,7 @@ export class ContentAnalyticsService {
       }
       if (wouldBlockReligion(r)) add(wouldBlock, r);
     }
-    // Сколько раз уже отказали по теме (эзотерика): бот, сайт, расширение и
+    // Сколько раз уже отказали по теме (эзотерика, религии): бот, сайт, расширение и
     // прямые запросы — всё пишется в журнал LinkFailure (одна ссылка — раз в 10 минут).
     const [blocked] = await this.prisma.$queryRaw<{ n: bigint }[]>`
       SELECT count(*) AS n FROM "LinkFailure" f

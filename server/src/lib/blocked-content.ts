@@ -4,9 +4,8 @@ import type { YtdlpVideoInfo } from '../types/youtube';
 
 // Темы, которые Videoner не скачивает (решение владельца 18.11.2026):
 //   эзотерика — запрещена сразу, по строгому списку слов и авторов;
-//   прочие религии, кроме ислама, — пока «тихо»: ничего не запрещаем, а в
-//   дашборде видно, что было бы запрещено (wouldBlockReligion). Включим после
-//   недели проверки ошибок.
+//   прочие религии, кроме ислама, — запрещены с 13.12.2026 (wouldBlockReligion),
+//   до этого месяц были в тихом режиме, ошибки разобраны с владельцем.
 // Слово про ислам в названии, хэштегах или имени автора разрешает видео
 // всегда: так проходят исламские лекции о порче и сглазе, о других верованиях
 // и диспуты с христианами. Запрещённый автор — запрещён всегда.
@@ -38,11 +37,14 @@ export function isBlockedAuthor(...names: (string | null | undefined)[]): boolea
 }
 
 // null — можно качать; иначе — почему нельзя (для журнала).
-export function blockedReason(item: TopicItem & { authorId?: string | null }): 'author' | 'esoteric' | null {
+export type BlockedReason = 'author' | 'esoteric' | 'religion';
+
+export function blockedReason(item: TopicItem & { authorId?: string | null }): BlockedReason | null {
   if (isBlockedAuthor(item.author, item.authorId)) return 'author';
   const text = topicText(item);
   if (mentionsIslam(text)) return null;
-  return ESOTERIC_BLOCK.test(text) ? 'esoteric' : null;
+  if (ESOTERIC_BLOCK.test(text)) return 'esoteric';
+  return wouldBlockReligion(item) ? 'religion' : null;
 }
 
 // Не религия, хотя слово совпало (разбор тихого режима с владельцем
@@ -53,13 +55,23 @@ const RELIGION_EXCEPT = wordsPattern([
   'иисусов', 'jesusavgn', 'epl bible', 'икона стиля', 'иконы стиля', 'иконой стиля', 'o pastor das ruas',
   'монолит', 'stalker', 'сталкер', 'историядревнегомира', 'история древнего мира',
 ]);
+// Авторы новостей и роликов не о вере, у которых слова совпали (владелец
+// 13.12.2026): Meduza, «reshetnikovsasha» (забытая кухня), Жан Новосельцев
+// (новость про менору на Майдане), Yasmin Brigitte (афиша во Флориде).
+// Имя или ник в нижнем регистре.
+const RELIGION_EXCEPT_AUTHORS = new Set(['meduza', 'reshetnikovsasha', 'жан новосельцев', 'yasmin brigitte']);
 
-// Тихий режим для религий: было бы запрещено, если бы запрет был включён.
+function religionExceptAuthor(...names: (string | null | undefined)[]): boolean {
+  return names.some((n) => !!n && RELIGION_EXCEPT_AUTHORS.has(n.trim().replace(/^@/, '').toLowerCase()));
+}
+
+// Религия, кроме ислама, — запрещена (раньше был тихий режим, отсюда имя).
 // Только по словам конкретных конфессий: общие «религия», «молитва»,
 // «духовный» встречаются в новостях («Управление по делам религий»),
 // лекциях по истории и роликах против радикализма — их только считаем.
-export function wouldBlockReligion(item: TopicItem): boolean {
+export function wouldBlockReligion(item: TopicItem & { authorId?: string | null }): boolean {
   if (isBlockedAuthor(item.author)) return false;
+  if (religionExceptAuthor(item.author, item.authorId)) return false;
   const topics = topicsOf(item);
   if (topics.includes('islam')) return false;
   if (!topics.some((t) => t === 'christianity' || t === 'judaism' || t === 'eastern')) return false;
@@ -72,7 +84,7 @@ export function wouldBlockReligion(item: TopicItem): boolean {
 const CAPTION_PLATFORMS = new Set(['instagram', 'tiktok', 'threads', 'facebook', 'twitter', 'reddit', 'pinterest', 'vk']);
 
 // Ответ yt-dlp (одно видео или пост из нескольких) → запрещено ли.
-export function blockedInfo(info: unknown, platform: string | null, url: string): 'author' | 'esoteric' | null {
+export function blockedInfo(info: unknown, platform: string | null, url: string): BlockedReason | null {
   if (!info || typeof info !== 'object') return null;
   const meta = contentMeta(info as Partial<YtdlpVideoInfo> & Record<string, unknown>, platform, url);
   const str = (v: unknown) => (typeof v === 'string' ? v.slice(0, 3000) : '');

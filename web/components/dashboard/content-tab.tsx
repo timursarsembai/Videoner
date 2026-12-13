@@ -160,8 +160,8 @@ function HashtagsCard() {
   );
 }
 
-// Религия по конфессиям и эзотерика — только частота (владелец 18.11.2026:
-// пока ничего не блокируем). Определяется по словам в названии, хэштегах и
+// Религия по конфессиям и эзотерика — частота. Эзотерика запрещена с
+// 18.11.2026, религии, кроме ислама, — с 13.12.2026. Определяется по словам в названии, хэштегах и
 // имени автора (server: lib/sensitive-topics.ts); примеры — чтобы видеть,
 // где список слов ошибается.
 function TopicsCard() {
@@ -174,7 +174,7 @@ function TopicsCard() {
   return (
     <ChartCard
       title={`Религия и эзотерика — ${q.label.toLowerCase()}`}
-      hint="Определяется по словам в названии, хэштегах и имени автора, поэтому примерно: видео без подписи сюда не попадут, а редкое слово может сработать не по теме. Нажмите на тему, чтобы увидеть примеры. Пока только подсчёт — ничего не блокируется."
+      hint="Определяется по словам в названии, хэштегах и имени автора, поэтому примерно: видео без подписи сюда не попадут, а редкое слово может сработать не по теме. Нажмите на тему, чтобы увидеть примеры. Эзотерика и религии, кроме ислама, не скачиваются; здесь видно, что успели скачать за период."
       period={q.period}
       onPeriod={q.setPeriod}
       controls={<PlatformSelect value={platform} onChange={setPlatform} />}
@@ -228,16 +228,16 @@ function TopicsCard() {
       </p>
       <div className="mt-4 space-y-2 border-t border-foreground/10 pt-3 text-sm">
         <p>
-          <b>Запрет эзотерики:</b> отказано {q.data?.blocked ?? 0} раз
+          <b>Запрет эзотерики и религий:</b> отказано {q.data?.blocked ?? 0} раз
           <span className="text-foreground/50"> (запрещённые авторы и строгий список слов — server/src/lib/blocked-content.ts; подробности — в журнале ошибок, «Запрещённая тема»)</span>
         </p>
         <p>
-          <b>Религии, кроме ислама — тихий режим:</b> было бы запрещено {wb?.downloads ?? 0} скачиваний, {wb?.users ?? 0} людей
-          <span className="text-foreground/50"> (пока ничего не запрещается; видео со словами про ислам — разрешены)</span>
+          <b>Религии, кроме ислама — запрещены с 13.12.2026:</b> под запрет подходят {wb?.downloads ?? 0} скачиваний, {wb?.users ?? 0} людей
+          <span className="text-foreground/50"> (скачаны до запрета или, если появились позже, — ошибка в правилах; видео со словами про ислам — разрешены)</span>
         </p>
         {!!wb?.examples.length && (
           <details>
-            <summary className="cursor-pointer text-xs text-foreground/60">Что было бы запрещено — проверьте, нет ли ошибок</summary>
+            <summary className="cursor-pointer text-xs text-foreground/60">Что подходит под запрет — проверьте, нет ли ошибок</summary>
             <ul className="mt-1 space-y-0.5 pl-4 text-xs text-foreground/70">
               {wb.examples.map((e) => (
                 <li key={e.title} className="truncate" title={e.title}>
@@ -327,7 +327,7 @@ function AdultCard() {
         </p>
         {!!d?.wouldBlock.examples.length && (
           <details>
-            <summary className="cursor-pointer text-xs text-foreground/60">Что было бы запрещено — проверьте, нет ли ошибок</summary>
+            <summary className="cursor-pointer text-xs text-foreground/60">Что подходит под запрет — проверьте, нет ли ошибок</summary>
             <ul className="mt-1 space-y-0.5 pl-4 text-xs text-foreground/70">
               {d.wouldBlock.examples.map((e) => (
                 <li key={e.title} className="truncate" title={e.title}>

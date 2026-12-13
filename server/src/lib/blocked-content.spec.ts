@@ -123,3 +123,24 @@ describe('wouldBlockAdult', () => {
     expect(wouldBlockAdult({ title: 'The thickness of the ice' })).toBe(false);
   });
 });
+
+describe('запрет религий (с 13.12.2026)', () => {
+  it('религия, кроме ислама, — запрещена', () => {
+    expect(blockedReason({ title: 'Проповедь пастора о Библии' })).toBe('religion');
+    expect(blockedInfo({ title: 'Video by x', description: '#christiantiktok #jesuslovesyou' }, 'tiktok', 'https://www.tiktok.com/@x/video/1')).toBe('religion');
+  });
+  it('ислам и обычные видео — нет', () => {
+    expect(blockedReason({ title: 'Диспут: мусульманин и христианин об Иисусе' })).toBeNull();
+    expect(blockedReason({ title: 'Рецепт плова' })).toBeNull();
+  });
+  it('новостные авторы из разбора — нет', () => {
+    expect(blockedReason({ title: 'Он помогал в монастырях писать иконы', author: 'Meduza' })).toBeNull();
+    expect(blockedReason({ title: 'Что ели наши предки: монастырь, патриарх', author: 'reshetnikovsasha' })).toBeNull();
+    expect(blockedReason({ title: 'Активіст загасив ханукальну менору', hashtags: ['ханука'], author: 'Жан Новосельцев' })).toBeNull();
+    expect(blockedReason({ title: 'Upcoming Event near the church', author: 'Yasmin Brigitte' })).toBeNull();
+    expect(blockedInfo({ title: 'Иконы и монастырь', uploader_id: 'meduza' }, 'youtube', 'https://www.youtube.com/watch?v=x')).toBeNull();
+  });
+  it('эзотерика по-прежнему — esoteric', () => {
+    expect(blockedReason({ title: 'Расклад таро' })).toBe('esoteric');
+  });
+});

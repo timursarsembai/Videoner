@@ -152,7 +152,7 @@ export class InfoService {
       throw new BadRequestException(adult.message);
     }
 
-    // Темы, которые Videoner не скачивает (эзотерика) — lib/blocked-content.ts.
+    // Темы, которые Videoner не скачивает (эзотерика, религии кроме ислама) — lib/blocked-content.ts.
     if (blockedInfo(info, platform, url)) {
       const blocked = new Error(BLOCKED_CONTENT_ERROR);
       this.recordFailure(platform, dto, blocked);

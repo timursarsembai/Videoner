@@ -45,11 +45,25 @@ export function blockedReason(item: TopicItem & { authorId?: string | null }): '
   return ESOTERIC_BLOCK.test(text) ? 'esoteric' : null;
 }
 
+// Не религия, хотя слово совпало (разбор тихого режима с владельцем
+// 13.12.2026): фамилия Иисусов, стример Jesus AVGN, футбольный канал
+// EPL Bible, «икона стиля», боевик «O Pastor das Ruas», «Монолит» из
+// S.T.A.L.K.E.R. («Молитвы Монолита»), курс «История Древнего мира».
+const RELIGION_EXCEPT = wordsPattern([
+  'иисусов', 'jesusavgn', 'epl bible', 'икона стиля', 'иконы стиля', 'иконой стиля', 'o pastor das ruas',
+  'монолит', 'stalker', 'сталкер', 'историядревнегомира', 'история древнего мира',
+]);
+
 // Тихий режим для религий: было бы запрещено, если бы запрет был включён.
+// Только по словам конкретных конфессий: общие «религия», «молитва»,
+// «духовный» встречаются в новостях («Управление по делам религий»),
+// лекциях по истории и роликах против радикализма — их только считаем.
 export function wouldBlockReligion(item: TopicItem): boolean {
   if (isBlockedAuthor(item.author)) return false;
   const topics = topicsOf(item);
-  return !topics.includes('islam') && topics.some((t) => t === 'christianity' || t === 'judaism' || t === 'eastern' || t === 'religion_other');
+  if (topics.includes('islam')) return false;
+  if (!topics.some((t) => t === 'christianity' || t === 'judaism' || t === 'eastern')) return false;
+  return !RELIGION_EXCEPT.test(topicText(item));
 }
 
 // Площадки, где описание — это подпись к посту (у Instagram название из

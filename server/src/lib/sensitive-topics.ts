@@ -49,11 +49,11 @@ const WORDS: Record<TopicId, string[]> = {
     'патриарх', 'hallelujah', 'аллилуй', 'святой дух', 'holy spirit',
   ],
   judaism: [
-    'judaism', 'иудаи', 'torah', 'тора=', 'талмуд', 'talmud', 'rabbi', 'раввин', 'синагог', 'synagogue',
+    'judaism', 'иудаи', 'torah', 'тора=', 'талмуд', 'talmud', 'rabbi=', 'rabbis=', 'раввин', 'синагог', 'synagogue',
     'shabbat', 'шаббат', 'hanukkah', 'ханук', 'кашрут',
   ],
   eastern: [
-    'buddh', 'будд', 'dharma', 'дхарм', 'krishna', 'кришн', 'веды=', 'ведическ', 'vedic', 'shiva=', 'шива=',
+    'buddh', 'будд', 'dharma', 'дхарм', 'krishna=', 'кришн', 'веды=', 'ведическ', 'vedic', 'shiva=', 'шива=',
     'ganesh', 'ганеш', 'hindu', 'индуи', 'bhagavad', 'бхагавад', 'далай-лам', 'dalai lama',
   ],
   religion_other: [
@@ -71,6 +71,9 @@ const WORDS: Record<TopicId, string[]> = {
     'полнолуни', 'новолуни', 'full moon ritual', 'аффирмац', 'affirmation', 'медитац',
   ],
 };
+
+// «rabbi» и «krishna» — только целиком (13.11.2026): иначе ловили ники
+// rabbimaliyev («мой Господь» по-тюркски) и insta.krishnasharma2 (имя).
 
 // Ислам и другие конфессии важнее «религии вообще»: если сработало и то и
 // другое, тема — конкретная конфессия.

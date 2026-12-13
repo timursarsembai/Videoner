@@ -78,6 +78,26 @@ describe('wouldBlockReligion — тихий режим', () => {
     expect(wouldBlockReligion({ title: 'Диспут: мусульманин и христианин об Иисусе' })).toBe(false);
     expect(wouldBlockReligion({ title: 'Рецепт плова' })).toBe(false);
   });
+  it('ошибки, найденные в тихом режиме 13.12.2026, — нет', () => {
+    for (const item of [
+      { title: 'Еду я в автобусе', author: 'Игорь Иисусов' },
+      { title: 'anlaaa', author: 'rabbimaliyev' },
+      { title: 'Video by insta.krishnasharma2', author: 'insta.krishnasharma2' },
+      { title: 'EPL Bible - That defensive line by Man United', author: 'EPL Bible' },
+      { title: '#jesusavgn #новости', hashtags: ['jesusavgn'] },
+      { title: 'икона стиля #юморист' },
+      { title: 'O Pastor das Ruas', hashtags: ['suspense', 'vingança'] },
+      { title: 'Молитвы Монолита', hashtags: ['проповедник', 'молитвенник', 'монолитовец'] },
+      { title: 'История Древнего мира. #54. Зарождение христианства', hashtags: ['историядревнегомира', 'христианство'] },
+      { title: 'Сегодня рассказываем, как Управление по делам религий заключило договоры' },
+      { title: 'Video by cherny_minbar_', hashtags: ['радикализм', 'религиозныйрадикализм'] },
+    ]) expect(wouldBlockReligion(item)).toBe(false);
+  });
+  it('а христианские песни и проповеди — по-прежнему да', () => {
+    expect(wouldBlockReligion({ title: 'Святый | Holy | M.Worship', hashtags: ['прославление', 'церковь'] })).toBe(true);
+    expect(wouldBlockReligion({ title: 'Video by lakirie_rain_07', hashtags: ['christiantiktok', 'jesuslovesyou'] })).toBe(true);
+    expect(wouldBlockReligion({ title: 'Krishna bhajan', hashtags: ['krishna'] })).toBe(true);
+  });
 });
 
 it('журнал ошибок узнаёт отказ по теме', () => {

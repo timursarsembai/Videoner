@@ -17,6 +17,7 @@
     "axios": "^1.7.9",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "echarts": "^6.1.0",
     "file-saver": "^2.0.5",
     "framer-motion": "^11.17.0",
     "jose": "^5.9.6",
@@ -26,7 +27,6 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-hot-toast": "^2.5.1",
-    "recharts": "^2.15.0",
     "tailwind-merge": "^2.6.0",
     "ytdlp-nodejs": "^0.1.5"
   },

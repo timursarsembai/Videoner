@@ -1,8 +1,8 @@
 "use client";
 
-import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { BlockedOutcomes, OutcomeGroup, PromoStats } from "@/lib/analytics-api";
 import { ChartCard, EmptyChart, useAnalytics } from "./chart-card";
+import { EChart, categoryOption } from "./echart";
 
 // Связь блокировок бота с ошибками скачивания (вкладка «Пользователи»): за
 // всё время, без выбора периода — блокировка считается по состоянию «сейчас».
@@ -40,24 +40,31 @@ export function BlockedOutcomesChart() {
   return (
     <ChartCard title="Блокировки и ошибки — за всё время" hint={OUTCOMES_HINT} loading={q.loading} error={q.error}>
       {data.length ? (
-        <ResponsiveContainer width="100%" height={220}>
-          <BarChart data={data} layout="vertical" margin={{ left: 8, right: 16 }}>
-            <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-            <XAxis type="number" domain={[0, 100]} unit="%" fontSize={12} />
-            <YAxis type="category" dataKey="name" width={130} fontSize={12} />
-            <Tooltip
-              formatter={(value, name, item) => {
-                const o = OUTCOMES.find((x) => x.label === name);
-                const count = o ? item.payload[`${o.key}N`] : "";
-                return [`${value}% (${count} чел.)`, name];
-              }}
-            />
-            <Legend wrapperStyle={{ fontSize: 12 }} />
-            {OUTCOMES.map((o) => (
-              <Bar key={o.key} dataKey={o.key} name={o.label} stackId="a" fill={o.color} />
-            ))}
-          </BarChart>
-        </ResponsiveContainer>
+        <EChart
+          height={220}
+          option={(() => {
+            const option = categoryOption({
+              data,
+              labelKey: "name",
+              type: "bar",
+              stack: true,
+              horizontal: true,
+              series: OUTCOMES.map((o) => ({ key: o.key, name: o.label, color: o.color })),
+            }) as Record<string, unknown>;
+            option.xAxis = { type: "value", min: 0, max: 100, axisLabel: { formatter: "{value}%" } };
+            option.tooltip = {
+              trigger: "axis",
+              formatter: (items: { dataIndex: number; marker: string; seriesName: string; seriesIndex: number; value: number }[]) => {
+                const row = data[items[0]?.dataIndex ?? 0];
+                return [
+                  String(row.name),
+                  ...items.map((i) => `${i.marker}${i.seriesName}: ${i.value}% (${row[`${OUTCOMES[i.seriesIndex].key}N`]} чел.)`),
+                ].join("<br/>");
+              },
+            };
+            return option;
+          })()}
+        />
       ) : (
         <EmptyChart height={220}>Нет данных</EmptyChart>
       )}
@@ -76,17 +83,30 @@ export function BlockedPlatformsChart() {
       error={q.error}
     >
       {data.length ? (
-        <ResponsiveContainer width="100%" height={Math.max(160, data.length * 36 + 60)}>
-          <BarChart data={data} layout="vertical" margin={{ left: 8, right: 16 }}>
-            <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-            <XAxis type="number" allowDecimals={false} fontSize={12} />
-            <YAxis type="category" dataKey="name" width={90} fontSize={12} />
-            <Tooltip labelFormatter={(label, items) => `${label} · ${items?.[0]?.payload?.users ?? 0} чел.`} />
-            <Legend wrapperStyle={{ fontSize: 12 }} />
-            <Bar dataKey="ok" name="Удачно" stackId="a" fill="#22c55e" />
-            <Bar dataKey="failed" name="Ошибки" stackId="a" fill="#ef4444" />
-          </BarChart>
-        </ResponsiveContainer>
+        <EChart
+          height={Math.max(160, data.length * 36 + 60)}
+          option={(() => {
+            const option = categoryOption({
+              data,
+              labelKey: "name",
+              type: "bar",
+              stack: true,
+              horizontal: true,
+              series: [
+                { key: "ok", name: "Удачно", color: "#22c55e" },
+                { key: "failed", name: "Ошибки", color: "#ef4444" },
+              ],
+            }) as Record<string, unknown>;
+            option.tooltip = {
+              trigger: "axis",
+              formatter: (items: { dataIndex: number; marker: string; seriesName: string; value: number }[]) => {
+                const row = data[items[0]?.dataIndex ?? 0];
+                return [`${row.name} · ${row.users ?? 0} чел.`, ...items.map((i) => `${i.marker}${i.seriesName}: ${i.value}`)].join("<br/>");
+              },
+            };
+            return option;
+          })()}
+        />
       ) : (
         <EmptyChart height={160}>Заблокировавшие ничего не пробовали скачать</EmptyChart>
       )}

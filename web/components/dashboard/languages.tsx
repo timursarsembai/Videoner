@@ -1,10 +1,10 @@
 "use client";
 
 import { Fragment, useState } from "react";
-import { Bar, BarChart, CartesianGrid, Legend, Tooltip, XAxis, YAxis } from "recharts";
 import type { LanguageStatsRow } from "@/lib/analytics-api";
 import { LANGUAGE_LABELS, type Language } from "@/lib/i18n/languages";
-import { ChartCard, EmptyChart, ScrollableChart, usePeriodQuery } from "./chart-card";
+import { ChartCard, EmptyChart, usePeriodQuery } from "./chart-card";
+import { EChart, categoryOption } from "./echart";
 import { LANGUAGE_TRACKING_SINCE, SOURCE_COLORS, SOURCE_LABELS, formatLongDate } from "./format";
 
 // Вкладка «Языки»: пользователи бота и скачивания по языку интерфейса.
@@ -182,23 +182,20 @@ function LanguagesTopChart() {
       error={q.error}
     >
       {top.length ? (
-        <ScrollableChart points={0} height={Math.max(160, top.length * 32 + 60)}>
-          <BarChart data={top} layout="vertical" margin={{ left: 8, right: 16 }}>
-            <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-            <XAxis type="number" fontSize={12} allowDecimals={false} />
-            <YAxis type="category" dataKey="label" fontSize={12} width={150} interval={0} />
-            <Tooltip />
-            <Legend />
-            <Bar dataKey="botDownloads" name={SOURCE_LABELS.BOT} stackId="downloads" fill={SOURCE_COLORS.BOT} />
-            <Bar dataKey="webDownloads" name={SOURCE_LABELS.WEB} stackId="downloads" fill={SOURCE_COLORS.WEB} />
-            <Bar
-              dataKey="extensionDownloads"
-              name={SOURCE_LABELS.EXTENSION}
-              stackId="downloads"
-              fill={SOURCE_COLORS.EXTENSION}
-            />
-          </BarChart>
-        </ScrollableChart>
+        <EChart
+          height={Math.max(160, top.length * 32 + 60)}
+          option={categoryOption({
+            data: top,
+            type: "bar",
+            stack: true,
+            horizontal: true,
+            series: [
+              { key: "botDownloads", name: SOURCE_LABELS.BOT, color: SOURCE_COLORS.BOT },
+              { key: "webDownloads", name: SOURCE_LABELS.WEB, color: SOURCE_COLORS.WEB },
+              { key: "extensionDownloads", name: SOURCE_LABELS.EXTENSION, color: SOURCE_COLORS.EXTENSION },
+            ],
+          })}
+        />
       ) : (
         <EmptyChart>{q.loading ? "Загрузка…" : "За период нет скачиваний с известным языком"}</EmptyChart>
       )}

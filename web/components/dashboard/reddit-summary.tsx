@@ -1,9 +1,9 @@
 "use client";
 
-import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from 'recharts';
 import type { RedditSummaryData } from '@/lib/analytics-api';
 import { rangeDayKeys } from '@/lib/dashboard/periods';
-import { ChartCard, ScrollableChart, usePeriodQuery } from './chart-card';
+import { ChartCard, usePeriodQuery } from './chart-card';
+import { EChart, categoryOption } from './echart';
 import { StatCard } from './charts';
 import { formatBytes, formatDay } from './format';
 
@@ -38,13 +38,8 @@ export function RedditSummary({ compact = false }: { compact?: boolean }) {
       <StatCard label="Объём файлов" value={totals ? formatBytes(totals.bytes) : '…'} />
     </div>
     <p className="mt-4 text-xs text-foreground/50">Успешность — среди завершённых скачиваний файлов. Отказы разбора ссылки и 18+ считаются отдельно. Объём файлов не является расходом прокси.</p>
-    {!compact && <div className="mt-6"><ScrollableChart points={data.length} pointWidth={42}
-      legend={SERIES.map(s => ({ label: s.label, color: s.color }))}>
-      <BarChart data={data}>
-        <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-        <XAxis dataKey="label" fontSize={12} /><YAxis allowDecimals={false} fontSize={12} /><Tooltip />
-        {SERIES.map(s => <Bar key={s.key} dataKey={s.key} name={s.label} fill={s.color} stackId="reddit" />)}
-      </BarChart>
-    </ScrollableChart></div>}
+    {!compact && <div className="mt-6"><EChart points={data.length} pointWidth={42}
+      option={categoryOption({ data, type: 'bar', stack: true,
+        series: SERIES.map(s => ({ key: s.key, name: s.label, color: s.color })) })} /></div>}
   </ChartCard>;
 }

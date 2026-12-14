@@ -1,23 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import {
-  Area,
-  AreaChart,
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  Legend,
-  Line,
-  LineChart,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import type {
   ActiveDailyPoint,
   ActivePeriodPoint,
@@ -33,7 +16,8 @@ import type {
   WeekdayPoint,
 } from "@/lib/analytics-api";
 import { rangeDayKeys, rangeEdges, weekdayOccurrences, type DayRange } from "@/lib/dashboard/periods";
-import { ChartCard, EmptyChart, ScrollableChart, usePeriodQuery } from "./chart-card";
+import { ChartCard, EmptyChart, usePeriodQuery } from "./chart-card";
+import { EChart, categoryOption, pieOption } from "./echart";
 import {
   ERROR_COLORS,
   PLATFORM_COLORS,
@@ -141,23 +125,18 @@ export function DownloadsUsersChart({ wide = false }: { wide?: boolean }) {
       error={q.error}
       wide={wide}
     >
-      <ScrollableChart
+      <EChart
         points={data.length}
         pointWidth={LINE_POINT}
-        legend={[
-          { label: "Скачивания", color: "#ef4444" },
-          { label: "Новые пользователи", color: "#3b82f6" },
-        ]}
-      >
-        <LineChart data={data}>
-          <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-          <XAxis dataKey="label" fontSize={12} />
-          <YAxis fontSize={12} allowDecimals={false} />
-          <Tooltip />
-          <Line type="monotone" dataKey="downloads" name="Скачивания" stroke="#ef4444" strokeWidth={2} dot={false} />
-          <Line type="monotone" dataKey="newUsers" name="Новые пользователи" stroke="#3b82f6" strokeWidth={2} dot={false} />
-        </LineChart>
-      </ScrollableChart>
+        option={categoryOption({
+          data,
+          type: "line",
+          series: [
+            { key: "downloads", name: "Скачивания", color: "#ef4444" },
+            { key: "newUsers", name: "Новые пользователи", color: "#3b82f6" },
+          ],
+        })}
+      />
     </ChartCard>
   );
 }
@@ -201,23 +180,26 @@ export function WeekdayChart() {
       error={q.error}
     >
       {hasData ? (
-        <ResponsiveContainer width="100%" height={280}>
-          <BarChart data={data}>
-            <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-            <XAxis dataKey="label" fontSize={12} />
-            <YAxis fontSize={12} allowDecimals={false} />
-            <Tooltip
-              labelFormatter={(_label, payload) => {
-                const p = payload?.[0]?.payload as { name: string; total: number; average: number } | undefined;
-                return p ? `${p.name}: ${p.total}, в среднем ${round(p.average)} в день` : "";
-              }}
-            />
-            <Legend align="right" />
-            {WEEKDAY_SOURCES.map((source) => (
-              <Bar key={source} dataKey={source} name={SOURCE_LABELS[source]} stackId="weekday" fill={SOURCE_COLORS[source]} />
-            ))}
-          </BarChart>
-        </ResponsiveContainer>
+        <EChart
+          option={(() => {
+            const option = categoryOption({
+              data,
+              type: "bar",
+              stack: true,
+              series: WEEKDAY_SOURCES.map((source) => ({ key: source, name: SOURCE_LABELS[source], color: SOURCE_COLORS[source] })),
+            }) as Record<string, unknown>;
+            // В заголовке подсказки — день целиком и среднее за один такой день.
+            option.tooltip = {
+              trigger: "axis",
+              formatter: (items: { dataIndex: number; marker: string; seriesName: string; value: number }[]) => {
+                const p = data[items[0]?.dataIndex ?? 0];
+                const head = `${p.name}: ${p.total}, в среднем ${round(Number(p.average))} в день`;
+                return [head, ...items.map((i) => `${i.marker}${i.seriesName}: ${i.value}`)].join("<br/>");
+              },
+            };
+            return option;
+          })()}
+        />
       ) : (
         <EmptyChart>{q.loading ? "Загрузка…" : "За период нет успешных скачиваний"}</EmptyChart>
       )}
@@ -247,29 +229,15 @@ export function PlatformCountsChart() {
       loading={q.loading}
       error={q.error}
     >
-      <ScrollableChart
+      <EChart
         points={data.length}
         pointWidth={LINE_POINT}
-        legend={platforms.map((p) => ({ label: p, color: PLATFORM_COLORS[p] ?? "#9ca3af" }))}
-      >
-        <LineChart data={data}>
-          <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-          <XAxis dataKey="label" fontSize={12} />
-          <YAxis fontSize={12} allowDecimals={false} />
-          <Tooltip />
-          {platforms.map((platform) => (
-            <Line
-              key={platform}
-              type="monotone"
-              dataKey={platform}
-              name={platform}
-              stroke={PLATFORM_COLORS[platform] ?? "#9ca3af"}
-              strokeWidth={2}
-              dot={false}
-            />
-          ))}
-        </LineChart>
-      </ScrollableChart>
+        option={categoryOption({
+          data,
+          type: "line",
+          series: platforms.map((p) => ({ key: p, name: p, color: PLATFORM_COLORS[p] ?? "#9ca3af" })),
+        })}
+      />
     </ChartCard>
   );
 }
@@ -287,24 +255,9 @@ export function PlatformsPie() {
       error={q.error}
     >
       {data.length ? (
-        <ResponsiveContainer width="100%" height={280}>
-          <PieChart>
-            <Pie
-              data={data}
-              dataKey="count"
-              nameKey="platform"
-              cx="50%"
-              cy="50%"
-              outerRadius={100}
-              label={(entry) => `${entry.platform}: ${entry.count}`}
-            >
-              {data.map((p) => (
-                <Cell key={p.platform} fill={PLATFORM_COLORS[p.platform] ?? "#9ca3af"} />
-              ))}
-            </Pie>
-            <Tooltip />
-          </PieChart>
-        </ResponsiveContainer>
+        <EChart
+          option={pieOption(data.map((p) => ({ name: p.platform, value: p.count, color: PLATFORM_COLORS[p.platform] ?? "#9ca3af" })))}
+        />
       ) : (
         <EmptyChart>{q.loading ? "Загрузка…" : "За период нет скачиваний"}</EmptyChart>
       )}
@@ -325,26 +278,11 @@ export function SourcesPie() {
       error={q.error}
     >
       {data.length ? (
-        <ResponsiveContainer width="100%" height={280}>
-          <PieChart>
-            <Pie
-              data={data}
-              dataKey="count"
-              nameKey="source"
-              cx="50%"
-              cy="50%"
-              outerRadius={100}
-              label={(entry) => `${SOURCE_LABELS[entry.source] ?? entry.source}: ${entry.count}`}
-            >
-              {data.map((s) => (
-                <Cell key={s.source} fill={SOURCE_COLORS[s.source] ?? "#9ca3af"} />
-              ))}
-            </Pie>
-            <Tooltip
-              formatter={(value, _name, props) => [value, SOURCE_LABELS[props.payload.source] ?? props.payload.source]}
-            />
-          </PieChart>
-        </ResponsiveContainer>
+        <EChart
+          option={pieOption(
+            data.map((s) => ({ name: SOURCE_LABELS[s.source] ?? s.source, value: s.count, color: SOURCE_COLORS[s.source] ?? "#9ca3af" })),
+          )}
+        />
       ) : (
         <EmptyChart>{q.loading ? "Загрузка…" : "За период нет скачиваний"}</EmptyChart>
       )}
@@ -403,24 +341,21 @@ export function TrafficChart({ unit }: { unit: "day" | "month" }) {
       loading={q.loading}
       error={q.error}
     >
-      <ScrollableChart
+      <EChart
         points={data.length}
         pointWidth={unit === "day" ? BAR_POINT : 60}
-        yAxisWidth={75}
-        legend={[
-          { label: "Из сети", color: PLATFORM_COLORS[platform] ?? "#9ca3af" },
-          { label: "Из кеша (без трафика)", color: "#9ca3af" },
-        ]}
-      >
-        <BarChart data={data}>
-          <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-          <XAxis dataKey="label" fontSize={12} />
-          <YAxis fontSize={12} unit={` ${byteUnit.label}`} width={70} />
-          <Tooltip formatter={(value) => `${round(Number(value))} ${byteUnit.label}`} />
-          <Bar dataKey="bytes" name="Из сети" stackId="traffic" fill={PLATFORM_COLORS[platform] ?? "#9ca3af"} />
-          <Bar dataKey="cachedBytes" name="Из кеша (без трафика)" stackId="traffic" fill="#9ca3af" fillOpacity={0.5} />
-        </BarChart>
-      </ScrollableChart>
+        option={categoryOption({
+          data,
+          type: "bar",
+          stack: true,
+          yUnit: byteUnit.label,
+          valueFormatter: (value) => `${round(Number(value))} ${byteUnit.label}`,
+          series: [
+            { key: "bytes", name: "Из сети", color: PLATFORM_COLORS[platform] ?? "#9ca3af" },
+            { key: "cachedBytes", name: "Из кеша (без трафика)", color: "rgba(156, 163, 175, 0.5)" },
+          ],
+        })}
+      />
     </ChartCard>
   );
 }
@@ -444,24 +379,12 @@ export function VolumePie() {
       error={q.error}
     >
       {volume.length ? (
-        <ResponsiveContainer width="100%" height={280}>
-          <PieChart>
-            <Pie
-              data={volume}
-              dataKey="bytes"
-              nameKey="platform"
-              cx="50%"
-              cy="50%"
-              outerRadius={100}
-              label={(entry) => `${entry.platform}: ${formatBytes(entry.bytes)}`}
-            >
-              {volume.map((v) => (
-                <Cell key={v.platform} fill={PLATFORM_COLORS[v.platform] ?? "#9ca3af"} />
-              ))}
-            </Pie>
-            <Tooltip formatter={(value) => formatBytes(Number(value))} />
-          </PieChart>
-        </ResponsiveContainer>
+        <EChart
+          option={pieOption(
+            volume.map((v) => ({ name: v.platform, value: v.bytes, color: PLATFORM_COLORS[v.platform] ?? "#9ca3af" })),
+            formatBytes,
+          )}
+        />
       ) : (
         <EmptyChart>{q.loading ? "Загрузка…" : "За период нет данных о размере файлов"}</EmptyChart>
       )}
@@ -489,15 +412,11 @@ export function ActiveDailyChart({ metric, wide = false }: { metric: keyof typeo
       error={q.error}
       wide={wide}
     >
-      <ScrollableChart points={data.length} pointWidth={LINE_POINT}>
-        <LineChart data={data}>
-          <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-          <XAxis dataKey="label" fontSize={12} />
-          <YAxis fontSize={12} allowDecimals={false} />
-          <Tooltip />
-          <Line type="monotone" dataKey={metric} name={label} stroke="#3b82f6" strokeWidth={2} dot={false} />
-        </LineChart>
-      </ScrollableChart>
+      <EChart
+        points={data.length}
+        pointWidth={LINE_POINT}
+        option={categoryOption({ data, type: "line", series: [{ key: metric, name: label, color: "#3b82f6" }] })}
+      />
     </ChartCard>
   );
 }
@@ -521,15 +440,11 @@ export function ActivePeriodChart({ unit }: { unit: "week" | "month" }) {
       loading={q.loading}
       error={q.error}
     >
-      <ScrollableChart points={data.length} pointWidth={unit === "week" ? 44 : 60}>
-        <BarChart data={data}>
-          <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-          <XAxis dataKey="label" fontSize={12} />
-          <YAxis fontSize={12} allowDecimals={false} />
-          <Tooltip />
-          <Bar dataKey="users" name="Активных" fill="#3b82f6" radius={[4, 4, 0, 0]} />
-        </BarChart>
-      </ScrollableChart>
+      <EChart
+        points={data.length}
+        pointWidth={unit === "week" ? 44 : 60}
+        option={categoryOption({ data, type: "bar", rounded: true, series: [{ key: "users", name: "Активных", color: "#3b82f6" }] })}
+      />
     </ChartCard>
   );
 }
@@ -556,25 +471,20 @@ export function BlockedChart({ unit, wide = false }: { unit: keyof typeof BLOCKE
       error={q.error}
       wide={wide}
     >
-      <ScrollableChart
+      <EChart
         points={data.length}
         pointWidth={config.width}
-        legend={[
-          { label: "Новые пользователи", color: "#3b82f6" },
-          { label: "Заблокировали", color: "#ef4444" },
-          { label: "Разблокировали", color: "#22c55e" },
-        ]}
-      >
-        <BarChart data={data}>
-          <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-          <XAxis dataKey="label" fontSize={12} />
-          <YAxis fontSize={12} allowDecimals={false} />
-          <Tooltip />
-          <Bar dataKey="newUsers" name="Новые пользователи" fill="#3b82f6" radius={[4, 4, 0, 0]} />
-          <Bar dataKey="blocked" name="Заблокировали" fill="#ef4444" radius={[4, 4, 0, 0]} />
-          <Bar dataKey="unblocked" name="Разблокировали" fill="#22c55e" radius={[4, 4, 0, 0]} />
-        </BarChart>
-      </ScrollableChart>
+        option={categoryOption({
+          data,
+          type: "bar",
+          rounded: true,
+          series: [
+            { key: "newUsers", name: "Новые пользователи", color: "#3b82f6" },
+            { key: "blocked", name: "Заблокировали", color: "#ef4444" },
+            { key: "unblocked", name: "Разблокировали", color: "#22c55e" },
+          ],
+        })}
+      />
     </ChartCard>
   );
 }
@@ -592,19 +502,20 @@ export function ErrorsByCategoryChart() {
       error={q.error}
     >
       {data.length ? (
-        <ResponsiveContainer width="100%" height={280}>
-          <BarChart data={data}>
-            <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-            <XAxis dataKey="category" fontSize={11} interval={0} angle={-20} textAnchor="end" height={70} />
-            <YAxis fontSize={12} allowDecimals={false} />
-            <Tooltip />
-            <Bar dataKey="count" name="Ошибок">
-              {data.map((e) => (
-                <Cell key={e.category} fill={ERROR_COLORS[e.category] ?? "#9ca3af"} />
-              ))}
-            </Bar>
-          </BarChart>
-        </ResponsiveContainer>
+        <EChart
+          option={{
+            tooltip: { trigger: "axis" },
+            xAxis: { type: "category", data: data.map((e) => e.category), axisLabel: { interval: 0, rotate: 20, fontSize: 11, hideOverlap: false } },
+            yAxis: { type: "value", minInterval: 1 },
+            series: [
+              {
+                type: "bar",
+                name: "Ошибок",
+                data: data.map((e) => ({ value: e.count, itemStyle: { color: ERROR_COLORS[e.category] ?? "#9ca3af" } })),
+              },
+            ],
+          }}
+        />
       ) : (
         <EmptyChart>{q.loading ? "Загрузка…" : "За период ошибок нет"}</EmptyChart>
       )}
@@ -643,21 +554,16 @@ export function ErrorsByPlatformChart() {
       wide
     >
       {rows.length ? (
-        <ScrollableChart
+        <EChart
           points={data.length}
           pointWidth={BAR_POINT}
-          legend={platforms.map((p) => ({ label: name(p), color: color(p) }))}
-        >
-          <BarChart data={data}>
-            <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-            <XAxis dataKey="label" fontSize={12} />
-            <YAxis fontSize={12} allowDecimals={false} />
-            <Tooltip />
-            {platforms.map((platform) => (
-              <Bar key={platform} dataKey={platform} name={name(platform)} stackId="platforms" fill={color(platform)} />
-            ))}
-          </BarChart>
-        </ScrollableChart>
+          option={categoryOption({
+            data,
+            type: "bar",
+            stack: true,
+            series: platforms.map((p) => ({ key: p, name: name(p), color: color(p) })),
+          })}
+        />
       ) : (
         <EmptyChart>{q.loading ? "Загрузка…" : "За период ошибок нет"}</EmptyChart>
       )}
@@ -689,30 +595,17 @@ export function ErrorsTimeseriesChart() {
       error={q.error}
       wide
     >
-      <ScrollableChart
+      <EChart
         points={data.length}
         pointWidth={LINE_POINT}
-        legend={categories.map((c) => ({ label: c, color: ERROR_COLORS[c] ?? "#9ca3af" }))}
-      >
-        <AreaChart data={data}>
-          <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-          <XAxis dataKey="label" fontSize={12} />
-          <YAxis fontSize={12} allowDecimals={false} />
-          <Tooltip />
-          {categories.map((category) => (
-            <Area
-              key={category}
-              type="monotone"
-              dataKey={category}
-              name={category}
-              stackId="errors"
-              stroke={ERROR_COLORS[category] ?? "#9ca3af"}
-              fill={ERROR_COLORS[category] ?? "#9ca3af"}
-              fillOpacity={0.5}
-            />
-          ))}
-        </AreaChart>
-      </ScrollableChart>
+        option={categoryOption({
+          data,
+          type: "line",
+          stack: true,
+          area: true,
+          series: categories.map((c) => ({ key: c, name: c, color: ERROR_COLORS[c] ?? "#9ca3af" })),
+        })}
+      />
     </ChartCard>
   );
 }

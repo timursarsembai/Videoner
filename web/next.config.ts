@@ -18,9 +18,8 @@ const CONTENT_SECURITY_POLICY = [
 ].join("; ");
 
 const SECURITY_HEADERS = [
-  // Год только по https. Без includeSubDomains: поддомены (staging и
-  // прочие) живут своей жизнью, и обещать за них https браузеру на год
-  // вперёд нельзя.
+  // Год только по https. Без includeSubDomains: поддомены живут своей жизнью, и обещать
+  // за них https браузеру на год вперёд нельзя.
   { key: "Strict-Transport-Security", value: "max-age=31536000" },
   { key: "Content-Security-Policy", value: CONTENT_SECURITY_POLICY },
   // Для старых браузеров, которые не знают frame-ancestors.

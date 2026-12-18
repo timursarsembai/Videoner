@@ -23,7 +23,7 @@ export class ChannelMembershipService implements OnApplicationBootstrap {
 
   constructor(private prisma: PrismaService) {}
 
-  // Включено только в docker-compose.prod.yml: у staging тот же BOT_TOKEN.
+  // Включено только в docker-compose.prod.yml: второй экземпляр с тем же BOT_TOKEN удвоил бы запросы.
   private enabled(): boolean {
     return process.env.CHANNEL_CHECK_ENABLED === 'true' && !!process.env.BOT_TOKEN;
   }

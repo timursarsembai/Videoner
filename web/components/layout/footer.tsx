@@ -11,7 +11,7 @@ import { LEGAL_SLUGS } from "@/lib/legal/types";
 
 // Раньше был захардкожен буквально "VideonerBot" — рассинхрон с остальным
 // сайтом (VideoInfo.tsx), который читает из env: при смене
-// бота (staging, ребрендинг) футер тихо продолжал бы указывать на старого.
+// бота (ребрендинг) футер тихо продолжал бы указывать на старого.
 const TELEGRAM_BOT = process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME ?? "VideonerBot";
 const DEVELOPER = "sarsembai.dev";
 // Контакт владельца для обратной связи (18.11.2026).

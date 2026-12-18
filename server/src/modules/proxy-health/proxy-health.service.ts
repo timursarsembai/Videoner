@@ -54,12 +54,12 @@ export class ProxyHealthService {
   ) {}
 
   // Расписание из окружения (по умолчанию раз в час) — чтобы прогнать весь
-  // сценарий на staging, поставив «каждую минуту», и не ждать час.
+  // сценарий на тестовом контуре, поставив «каждую минуту», и не ждать час.
   @Cron(process.env.PROXY_HEALTH_CRON || CronExpression.EVERY_HOUR)
   async checkProxy() {
     // Выключатель. По умолчанию ВЫКЛЮЧЕНО и включается только в
-    // docker-compose.prod.yml — иначе staging, у которого свой контур, но тот
-    // же BOT_TOKEN, слал бы админу вторую копию каждого алерта (та же причина,
+    // docker-compose.prod.yml — иначе второй экземпляр с тем же BOT_TOKEN
+    // слал бы админу вторую копию каждого алерта (та же причина,
     // что и у NUDGE_ENABLED).
     if (process.env.PROXY_HEALTH_ENABLED !== 'true') {
       return;

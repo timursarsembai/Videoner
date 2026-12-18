@@ -3,7 +3,6 @@
 .env.*
 !.env.example
 !.env.prod.example
-!.env.staging.example
 *.local
 server/cookies/
 server/info.json

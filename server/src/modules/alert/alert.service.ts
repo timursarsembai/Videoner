@@ -71,9 +71,8 @@ export class AlertService {
       return (
         'HTTP 407 значит, что прокси не принял логин и пароль — вот тут стоит ' +
         'смотреть аренду и учётные данные в панели IPRoyal. Если аренда кончилась, ' +
-        'порядок такой: купить новый прокси, обновить YOUTUBE_PROXY_URL в Infisical ' +
-        'в ОБОИХ окружениях (prod и staging), затем ./scripts/deploy.sh server ' +
-        'threads-resolver и ./scripts/deploy-staging.sh server.'
+        'порядок такой: купить новый прокси, обновить YOUTUBE_PROXY_URL ' +
+        'в Infisical, затем ./scripts/deploy.sh server threads-resolver.'
       );
     }
 
@@ -93,9 +92,8 @@ export class AlertService {
       'Проверить в панели IPRoyal аренду, остаток трафика и белый список адресов, ' +
       'а также не занял ли канал второй сервер (тот же прокси стоит в ' +
       'KSAVISA_MOFA_PROXY на 93.171.232.110). Если прокси придётся менять, порядок ' +
-      'такой: обновить YOUTUBE_PROXY_URL в Infisical в ОБОИХ окружениях (prod и ' +
-      'staging), затем ./scripts/deploy.sh server threads-resolver и ' +
-      './scripts/deploy-staging.sh server.'
+      'такой: обновить YOUTUBE_PROXY_URL в Infisical, затем ' +
+      './scripts/deploy.sh server threads-resolver.'
     );
   }
 

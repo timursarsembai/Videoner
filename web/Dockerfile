@@ -16,8 +16,8 @@ ARG NEXT_PUBLIC_APP_URL
 ARG NEXT_PUBLIC_API_URL
 ARG NEXT_PUBLIC_TURNSTILE_SITE_KEY
 ARG NEXT_PUBLIC_TELEGRAM_BOT_USERNAME
-# Пустое значение — штатный случай: так собирается staging, и счётчик
-# Метрики туда не попадает (см. docker-compose.prod.yml).
+# Пустое значение — штатный случай: так собираются тестовые сборки, и
+# счётчик Метрики туда не попадает (см. docker-compose.prod.yml).
 ARG NEXT_PUBLIC_YANDEX_METRIKA_ID
 ENV NEXT_PUBLIC_APP_URL=$NEXT_PUBLIC_APP_URL
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
